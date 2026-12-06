@@ -24,3 +24,4 @@ cryptography\.hazmat\.primitives\.asymmetric|\bfrom nacl\b|\bimport nacl\b|\bPyN
 \b(pubKeyCredParams|COSEAlgorithmIdentifier|COSEAlgorithm|PublicKeyCredentialParameters|attestationObject|authenticatorData)\b
 \b(jwt\.verify|jwtVerify|JWTVerifier|JWSAlgorithm|SignatureAlgorithm|verifySignature)\b
 \b(sops|ssh-mldsa44-ed25519|mldsa)\b
+\b(rotationPolicy|cert-manager)\b

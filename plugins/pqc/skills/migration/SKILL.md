@@ -169,7 +169,8 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
   a clear "done when" condition.
 - **Rotations break consumers.** Inventory every consumer of a key, token or
   certificate, then confirm with me before you rotate, reset, apply or
-  redeploy anything.
+  redeploy anything. Changing a pod spec restarts pods, and an admin-token
+  reset cuts off every user at once.
 - **Verify what's negotiated; don't infer it from versions.** Several places
   had PQ support in the runtime and didn't use it.
 
@@ -218,6 +219,11 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
    - algorithm;
    - purpose (key exchange, signature, or encryption);
    - lifetime of the data or trust;
+   - **which break it depends on: RSA, EC, or both.** The advisories haven't
+     named the weak family, so tag each finding with it. Once they do, the
+     whole audit can be re-triaged in minutes. For example, a cluster whose
+     only exposure is RSA token signing is barely affected if EC is the weak
+     one. *(propercourse)*
    - whether it is internet-facing or widely depended on;
    - whether we control both ends;
    - whether it can be updated after shipping;

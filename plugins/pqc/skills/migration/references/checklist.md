@@ -17,7 +17,10 @@ holds.
 1. **The edge offers no hybrid group, even though it could.** *(ess-kubernetes,
    2026-12-06)*
    - Envoy / Envoy Gateway picked X25519 even when the client offered
-     `X25519MLKEM768`.
+     `X25519MLKEM768`. Envoy 1.39's default curves are X25519 and P-256.
+     *(seen again in propercourse)*
+   - Look for the same gap in nginx, HAProxy, Caddy, cloud load balancers and
+     CDNs.
    - Fix: list the groups explicitly. For Envoy Gateway that is
      `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519, P-256]`.
    - Check **every public hostname**; don't assume one ingress setting covers
@@ -34,7 +37,11 @@ holds.
    deciding item 2. *(ess-kubernetes)*
 4. **The certificate is RSA or ECDSA** (often RSA-2048). *(seen again in
    maintenance: inventory key type, expiry and renewal automation, since this
-   is about agility, not an immediate swap)* No browser-trusted PQ certificates exist
+   is about agility, not an immediate swap; seen again in propercourse)*
+   - **Make sure renewal also rotates the private key**, so a key that is ever
+     recovered ages out at the next renewal. In cert-manager that is
+     `privateKey.rotationPolicy: Always`, which is the default only from 1.18:
+     check older installs. *(propercourse, 2026-12-06)* No browser-trusted PQ certificates exist
    yet, so defer this. **Don't switch RSA to ECDSA on speculation** while the
    affected algorithms are unnamed. Short-lived ACME certificates make a later
    switch quick. *(ess-kubernetes)*
@@ -128,19 +135,31 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     - AI-agent session logs;
     - CI secrets and GitHub Actions secrets;
     - deploy scripts and tools that bootstrap from it;
-    - other machines.
+    - other machines;
+    - `KUBECONFIG` set in shell profiles, where one file can quietly feed every
+      repo's scripts; password managers; monitoring tools *(propercourse)*.
+
+    While inventorying, delete or fix stale scripts and configs that point at
+    the credential, or at resources that no longer exist. *(propercourse)*
 
     A reset often just issues another non-expiring token. *(seen again in
     maintenance)*
 13. **The API server is reachable from the whole internet** (the LKE ACL is
     disabled). An allow-list conflicts with laptops that roam unless traffic
     leaves from a fixed address (for example a Tailscale exit node). This is a
-    decision for me. *(seen again in maintenance)*
+    decision for me. *(seen again in maintenance and propercourse)*
+    - While the provider can't change the underlying keys, restricting source
+      IPs is often **the strongest mitigation within our own control**: it
+      limits who can use a forged credential. *(propercourse)*
+    - Before enabling it, check what else needs access (nodes and kubelets, CI,
+      monitoring), and keep a way back in (the provider's CLI or console).
+      *(propercourse)*
 42. **Crypto the cluster provider controls:** the cluster CA, API serving
     certificates and token-signing keys on managed control planes. These are
     the provider's to rotate, and neither Kubernetes nor the managed providers
     support ML-DSA yet. They go on the watch list (a Duet monitor), not the
-    project's task list. *(maintenance)*
+    project's task list. *(maintenance; seen again in propercourse, where the
+    cluster CA and API server certificates had lifetimes of 7+ years)*
 
 ## E. Keys and signing outside TLS
 
@@ -283,7 +302,12 @@ keys, update manifests. SKILL.md's editing procedure points here.
 30. **No algorithm policy at verification time.** *(swift-webauthn; seen again
     in maintenance for app-issued JWTs, webhook signatures, session and API
     tokens and license keys, which should also be short-lived rather than
-    non-expiring)* The verifier accepts
+    non-expiring)*
+    - Usually one key signs every token. If its algorithm falls, a couple of
+      genuine tokens, or the published public key or JWKS, may be enough to
+      forge new ones. *(propercourse)*
+    - **HS256 and the other HMAC JWT algorithms are symmetric, so they are not
+      affected.** Don't migrate them for PQC reasons. *(propercourse)* The verifier accepts
     whatever algorithm the stored key or token declares: JWT-style "trust the
     `alg` header", or "restrict at registration only". That leaves no kill
     switch for algorithms already in use. Check every verification against an
@@ -353,6 +377,10 @@ MariaDB) is lower priority.
 
 Code and config tell you what *should* be negotiated. Probes tell you what
 *is*.
+
+**Check the probing client first.** OpenSSL before 3.5 can't offer ML-KEM,
+so it gives a false negative: everything looks classical. *(propercourse)*
+The negotiated group also appears as "Peer Temp Key" in `s_client` output.
 
 ```bash
 # TLS: needs a client with OpenSSL 3.5+ (check: openssl version)
