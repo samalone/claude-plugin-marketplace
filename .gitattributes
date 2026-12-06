@@ -12,3 +12,8 @@
 *.yaml text eol=lf
 *.json text eol=lf
 *.md text eol=lf
+
+# Pattern files that hooks pass to `grep -f`. Git for Windows' grep happens to
+# ignore a trailing \r in a pattern file; another grep build would treat it as
+# a literal, silently breaking the last alternative on every line.
+*.ere text eol=lf
