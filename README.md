@@ -181,7 +181,11 @@ Shared guidance and decisions for migrating my projects off classical public-key
 - **Install:** `/plugin install pqc@samalone-plugins`
 
 **Components:**
-- **Skill** `migration` (`/pqc:migration`): what changed, the current policy, the priority order, and procedures for crypto audits and for editing crypto code. Dated source summaries, the decisions log and per-library support notes live in `skills/migration/references/`, and load only when the skill does.
+- **Skill** `migration` (`/pqc:migration`): `SKILL.md` is the core every client reads: what changed, the current policy, the priority order, and the rules for editing crypto code. A routing table then sends each client only to the references its task needs, in `skills/migration/references/`:
+  - `audit.md`, which leads to `checklist.md` (findings from real audits of my projects) and the NSA advisory;
+  - `signing-rules.md`, for code that signs or verifies;
+  - `tracking.md`, covering Vigilant and Claude Duet for blocked dependencies;
+  - `platforms.md`, `decisions.md` and `sources.md`.
 - **PreToolUse hook** (`pqc-gate.sh`, on Edit/Write): denies the first edit in a session that touches public-key material, with a reason telling the agent to load the skill and retry. The retry and later edits pass. A hook's `additionalContext` would arrive next to the tool result, after the edit, which is too late. Silent on non-crypto edits, so it is safe to enable globally. `PQC_GATE=off` disables it.
 - **Scanner** (`pqc-scan.sh [dir]`): the audit's inventory step, grepping with the same pattern list as the hook.
 

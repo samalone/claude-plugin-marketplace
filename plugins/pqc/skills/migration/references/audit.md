@@ -1,0 +1,137 @@
+# Audit procedure
+
+Read this when I ask for a crypto, PQC or public-key audit. It assumes you've
+read SKILL.md (background, policy, priorities).
+
+The goal is an **inventory and a triage, not a fix.** The steps follow NSA's
+*Immediate Actions* advisory ([nsa-immediate-actions.md](nsa-immediate-actions.md)),
+adjusted for my projects: our policy table replaces the CNSA 2.0 strengths.
+They were refined by audits of five of my projects.
+
+## Ground rules
+
+- **Read-only until I approve changes.** List secret *names*, never values. A
+  broad `kubectl get pods -o json` can dump inline env secrets, so use narrow
+  `-o custom-columns` queries.
+- **Classify each finding by owner:**
+  - this project;
+  - another of my projects: hand it to that project's session, and don't edit
+    that project from here;
+  - shared infrastructure;
+  - a vendor: the finding goes on the watch list with a clear "done when"
+    condition (see [tracking.md](tracking.md)).
+- **Rotations break consumers.** Inventory every consumer of a key, token or
+  certificate, then confirm with me before you rotate, reset, apply or
+  redeploy anything. Changing a pod spec restarts pods; an admin-token reset
+  cuts off every user at once.
+- **Verify what's negotiated; don't infer it from versions.** Several projects
+  had PQ support in the runtime and didn't use it.
+
+## 1. Inventory (NSA action 1)
+
+Run the scanner over the project:
+
+```bash
+"${CLAUDE_PLUGIN_ROOT}/scripts/pqc-scan.sh" [dir]
+```
+
+It prints `file:line:text` for every line matching the plugin's pattern list.
+It over-matches on purpose, so read the hits rather than counting them. Then
+cover what grep can't see:
+
+- **dependencies:** lockfiles and base images pulling in OpenSSL, BoringSSL,
+  `golang.org/x/crypto`, `cryptography`, `jsonwebtoken`, `node-forge`, etc.,
+  with their versions;
+- **deployment:** ingress, proxy and load-balancer TLS settings, cert-manager
+  `Certificate`/`Issuer` key algorithms, Kubernetes TLS secrets and
+  service-account tokens, sshd/ssh config, WireGuard or IPsec peers;
+- **CI and release:** code signing, notarization, package signing, container
+  image signing (cosign/sigstore), signed git commits and tags;
+- **identity:** OAuth/OIDC and app-issued token signing, WebAuthn, API and
+  webhook signatures;
+- **data:** anything encrypted to a public key (sops/age, GPG, RSA-OAEP,
+  ECIES), and backups;
+- **across projects:** with the Vigilant MCP tools, `find_dependents` (for
+  example `openssl`, `libssl3`, `golang.org/x/crypto`) shows which registered
+  projects use a crypto package, at which version, and where. It reports
+  versions only, so compare them against PQC support yourself;
+- **third parties** whose crypto we don't control: CAs, APNs, OAuth providers,
+  payment processors, SaaS APIs.
+
+Then work through [checklist.md](checklist.md). It lists what real audits of my
+projects found, section by section, and ends with things already known to be
+fine. Check signing and verification code against
+[signing-rules.md](signing-rules.md).
+
+## 2. Probe on the wire
+
+Config says what *should* happen; a probe shows what does. Use
+`openssl s_client -groups X25519MLKEM768:X25519` (OpenSSL 3.5+, or you get a
+false negative) against every public hostname **and** every third-party API
+the app calls. Use `ssh -vv` for SSH. The exact commands are at the end of
+checklist.md. Record the negotiated group and the date.
+
+## 3. Assess
+
+For each finding, record:
+
+- component and location, with version or patch level;
+- algorithm;
+- **purpose:**
+  - signing fails all at once when the algorithm breaks ("trust now, forge
+    later");
+  - key exchange and encryption are exposed to harvest-now-decrypt-later;
+- **which break it depends on: RSA, EC, or both.** Once the weak family is
+  named, the whole audit can be re-triaged in minutes;
+- lifetime of the data or trust;
+- whether it is internet-facing or widely depended on;
+- whether we control both ends, and whether it can be updated after shipping;
+- owner (see the ground rules);
+- the PQC path, and what blocks it.
+
+## 4. Triage, in NSA's remediation order
+
+1. **TLS** (action 2): move to 1.3 and enable `X25519MLKEM768`, listing the
+   groups explicitly. Remove weak curves and DH groups. Where 1.3 is
+   impossible, record why.
+2. **Roots of trust and CAs** (action 3): any CA or root we run; for providers,
+   what they offer.
+3. **Certificates, PKI, code signing** (action 4):
+   - reissue and re-sign;
+   - make sure renewal rotates keys;
+   - note who owns each signing process;
+   - remove old trust anchors once the new chain is everywhere.
+4. **Updates that unlock PQC** (action 5): a library, base image or OS upgrade
+   that turns PQC on. After upgrading, set the PQC profile explicitly. An
+   explicit `CurvePreferences`, `ssl_ecdh_curve` or `ecdhCurves` that doesn't
+   list the hybrid silently turns it off.
+5. **Non-upgradable** (action 6): write a mitigation note covering product,
+   algorithm, criticality and path (replace, wait for vendor, or isolate).
+   Reduce exposure where practical: unmount unused credentials, restrict source
+   IPs, segment the network.
+
+Within each step, quick wins with broad reach go first.
+
+## 5. Anything blocked
+
+Get it tracked as [tracking.md](tracking.md) describes: Vigilant first, then a
+Duet monitor request for me. Use [vendor-questions.md](vendor-questions.md) to
+say what's known about a vendor's roadmap. Don't contact vendors without asking
+me.
+
+## 6. Report
+
+- A table grouped by NSA action, with each finding's purpose, RSA/EC tag and
+  owner.
+- Then what is blocked and on whom, with each item's tracking status: Vigilant
+  (which finding or component), Duet (request given to me), or untracked, with
+  the reason.
+- In a beads project, offer to file one bead per finding group. Don't file
+  them without asking.
+
+## 7. Report back to the skill
+
+Send the maintainer session anything new, as SKILL.md's last section
+describes: a new kind of finding for checklist.md (generalized, with the
+project named), a library's PQC support, a probed third party, or a pattern
+the scanner missed.
