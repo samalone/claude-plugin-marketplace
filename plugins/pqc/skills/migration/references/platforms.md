@@ -42,8 +42,10 @@ key exchange, ML-DSA-65 for signatures.
   - OpenSSH 9.9 added `mlkem768x25519-sha256`, and 10.0 (April 2025) made it the
     default KEX. `sntrup761x25519-sha512` (the default since 9.0) is also
     post-quantum hybrid. [model]
-  - Host and user keys (ssh-ed25519, ssh-rsa) are still classical, with no
-    PQC signature key type in OpenSSH. [model; check current release]
+  - **Hybrid PQ keys:** `ssh-mldsa44-ed25519` is final in **OpenSSH 10.6+**.
+    10.5 shipped an `@openssh.com` variant, and keys made with it would need
+    regenerating. **GitHub doesn't accept ML-DSA keys** yet, for authentication
+    or commit signing. [verified 2026-12-06, maintenance]
 
 ## Libraries
 
@@ -51,7 +53,7 @@ key exchange, ML-DSA-65 for signatures.
 |---|---|---|---|
 | OpenSSL | 3.5+ (April 2025): ML-KEM, with `X25519MLKEM768` in the default TLS groups [model] | 3.5+, along with SLH-DSA [model] | Check what the distro or base image ships. Debian/Ubuntu LTS may be older. |
 | BoringSSL / AWS-LC | `X25519MLKEM768` [model] | AWS-LC has ML-DSA [model] | |
-| Go | 1.24+: `crypto/mlkem`, with `X25519MLKEM768` on by default in `crypto/tls` [model] | Not in the standard library as of model knowledge [unknown since] | Setting `tls.Config.CurvePreferences` explicitly can turn the hybrid off: check for it. |
+| Go | 1.24+: `crypto/mlkem`, with `X25519MLKEM768` on by default in `crypto/tls` [model; default behaviour seen again by maintenance 2026-12-06]. **Kubernetes components and other Go binaries inherit their build's Go version**, so check what they were built with, not the host | Not in the standard library as of model knowledge [unknown since] | Setting `tls.Config.CurvePreferences` explicitly can turn the hybrid off: check for it. |
 | swift-crypto (Apple's cross-platform CryptoKit) | [unknown] | ML-DSA-65 and ML-DSA-87, **but not ML-DSA-44** [verified 2026-12-06, swift-webauthn] | Check the parameter set you need actually exists before designing around it. |
 | Apple (CryptoKit, Network.framework, URLSession) | iOS/macOS 26: `MLKEM768`/`MLKEM1024`, X-Wing HPKE, and hybrid TLS in URLSession/Network.framework [model] | `MLDSA65`/`MLDSA87` in CryptoKit, OS 26+ [model] | The deployment target decides availability. Older OS versions need a fallback path. |
 | Java | JDK 24: ML-KEM (JEP 496) and ML-DSA (JEP 497) [model] | yes [model] | |

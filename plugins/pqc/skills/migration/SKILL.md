@@ -37,6 +37,17 @@ everything in it.
   withheld. Treat **all** classical public-key cryptography as suspect: RSA,
   finite-field DH, and every elliptic-curve scheme (ECDSA, EdDSA, ECDH, X25519).
   Don't reason about which curve might be safe.
+- **Which math broke is unknown, so don't bet on one family.** A system that is
+  all-RSA and one that is all-elliptic-curve fail under different scenarios.
+  Swapping RSA for Ed25519 is a coin flip, not a fix. Hybrids pairing a PQC
+  algorithm with a classical one hedge both. For key exchange that is policy
+  (D-1). For signatures it's still an open question (decisions.md).
+- **Signatures need no recording.** The public keys involved are usually
+  already exposed, so once an algorithm breaks, signatures can be forged at
+  once, and backdated.
+- **2026-12-03, reported but not confirmed:** NIST is said to have announced a
+  "revised and more aggressive deprecation timeline" to come. No new dates are
+  published; IR 8547's 2030/2035 stands until they are. See sources.md.
 - **Not affected:** symmetric cryptography and hashes, meaning AES, ChaCha20,
   SHA-2, SHA-3 and HMAC. Nothing in the disclosures touches them, and NIST IR
   8547 (October 2026) keeps them. Replace anything at the 112-bit level
@@ -146,6 +157,21 @@ The goal is an inventory and a triage, not a fix. The steps follow NSA's
 *Immediate Actions* advisory
 ([nsa-immediate-actions.md](references/nsa-immediate-actions.md)), adjusted for
 my projects: the CNSA 2.0 strengths are replaced by the policy table above.
+
+**Ground rules** (from the maintenance session's cross-project audit):
+
+- **Read-only first.** List secret *names*, never values. A broad
+  `kubectl get pods -o json` can dump inline env secrets, so use narrow
+  `-o custom-columns` queries.
+- **Classify each finding by owner:** this project, another of my projects
+  (hand it to that project's session; don't edit it from here), shared
+  infrastructure, or a vendor. Vendor-blocked items go on the watch list with
+  a clear "done when" condition.
+- **Rotations break consumers.** Inventory every consumer of a key, token or
+  certificate, then confirm with me before you rotate, reset, apply or
+  redeploy anything.
+- **Verify what's negotiated; don't infer it from versions.** Several places
+  had PQ support in the runtime and didn't use it.
 
 1. **Inventory** (NSA action 1). Run the scanner over the project:
 

@@ -54,6 +54,9 @@ For my own projects (none are National Security Systems):
 
 ## Open questions
 
+- **NIST's revised timeline.** Reportedly announced on 2026-12-03 but not yet
+  published. Suggested Duet monitor: NIST CSRC (IR 8547 / SP 800-131A pages)
+  for the revised deprecation dates.
 - **My own migration deadline.** Anthropic and OpenAI are targeting the first
   half of 2027 for their own systems. NIST's general dates are 2030 and 2035. I
   haven't set a target for my projects.
@@ -65,6 +68,11 @@ For my own projects (none are National Security Systems):
   the overlap. NIST IR 8547 allows dual signatures but calls them temporary.
   swift-webauthn (2026-12-06) suggests deferring hybrid signatures unless
   producers already emit them, because the identifiers are still settling.
+  The maintenance session (2026-12-06) argues the other way: hybrids
+  (ML-DSA+Ed25519, as in OpenSSH's `ssh-mldsa44-ed25519`) are "the real
+  target", because nobody knows which classical family broke. A possible
+  middle ground: hybrid where the platform has a standard hybrid (SSH);
+  elsewhere, ML-DSA in a parallel chain.
 - **The classical stopgap** where PQC is impossible today. Should it follow
   NSA's CNSA 1.0 interim choice (P-384 ECDH/ECDSA, RSA-3072+, AES-256,
   SHA-384), which would mean moving off Ed25519 and X25519? Or should existing

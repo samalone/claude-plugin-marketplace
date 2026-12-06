@@ -6,6 +6,18 @@ the top, with the date read.
 
 ---
 
+## NIST statement on cryptographic security research (2026-12-03): reported, not confirmed
+
+- **Reported by:** the maintenance session, and by CASRAI, a secondary source:
+  https://casrai.org/news/nist-evaluates-accelerated-post-quantum-cryptography-deprecation-timeline-2026
+  (found 2026-12-06).
+- **Reportedly says:** NIST reaffirms confidence in its finalized PQC standards
+  and "will soon release a revised and more aggressive deprecation timeline
+  that emphasizes PQC deployment."
+- **Not yet found:** a NIST primary page, or any revised dates. Until NIST
+  publishes them, IR 8547's 2030/2035 dates stand. Replace this entry with the
+  primary source when one turns up.
+
 ## NSA Post-Quantum Cryptography Resource Hub
 
 - **Read:** 2026-12-06, through Chrome, because nsa.gov and media.defense.gov

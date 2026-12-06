@@ -22,6 +22,9 @@ holds.
      `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519, P-256]`.
    - Check **every public hostname**; don't assume one ingress setting covers
      them all. Probe with the commands in "Probing on the wire" below.
+   - Also check the legs that aren't public: CDN to origin (often opt-in),
+     internal service-to-service TLS, and outbound clients. *(seen again in
+     maintenance)*
 2. **TLS 1.2 is still allowed.** Hybrid key exchange exists only in TLS 1.3, so
    1.2 clients stay classical. Whether to require 1.3 depends on how old the
    client devices are: it's a decision, so ask me (see "Dropping classical
@@ -29,7 +32,9 @@ holds.
 3. **Nobody knows how many clients actually get PQ.** Add the TLS version, and
    the negotiated group if the proxy exposes it, to access logs **before**
    deciding item 2. *(ess-kubernetes)*
-4. **The certificate is RSA or ECDSA.** No browser-trusted PQ certificates exist
+4. **The certificate is RSA or ECDSA** (often RSA-2048). *(seen again in
+   maintenance: inventory key type, expiry and renewal automation, since this
+   is about agility, not an immediate swap)* No browser-trusted PQ certificates exist
    yet, so defer this. **Don't switch RSA to ECDSA on speculation** while the
    affected algorithms are unnamed. Short-lived ACME certificates make a later
    switch quick. *(ess-kubernetes)*
@@ -68,6 +73,20 @@ holds.
      unaffected by public-key breaks.
    - The tradeoff is key custody: lose the key, lose every backup. Where the
      key lives is a decision for me.
+40. **Data encrypted to public keys** is exposed to harvest-now-decrypt-later
+    just as traffic is. Look for:
+    - RSA-OAEP and ECIES key wrapping;
+    - age/X25519 recipients, including sops files;
+    - GPG-encrypted files;
+    - envelope encryption whose key-encryption key is asymmetric.
+
+    *(maintenance, 2026-12-06)*
+41. **Plaintext services relying on a VPN or overlay for confidentiality.**
+    WireGuard and Tailscale use X25519 key exchange, so anything sent in the
+    clear inside the tunnel is exposed to harvest-now-decrypt-later. Prefer TLS
+    with the hybrid group inside the tunnel for sensitive traffic, or
+    WireGuard's pre-shared-key option where you control both peers.
+    *(maintenance)*
 
 ## D. Kubernetes credentials
 
@@ -89,35 +108,71 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     - Check the RBAC bound to each namespace's `default` service account too.
       *(registrar)*
     - Check **running pods**, not just manifests.
-    - This only reduces exposure. The real fix is a signing-key change by the
-      cluster provider, so ask me for a Duet monitor on it.
+    - On managed clusters the issuer's JWKS discovery is often readable by all
+      service accounts, so removing tokens also hides the signing key from
+      those pods. *(maintenance)*
+    - This only reduces exposure, and only so far: with RSA, **any two genuine
+      tokens let an attacker recover the public key**. The real fix is a
+      signing-key change by the cluster provider, so ask me for a Duet monitor
+      on it. *(maintenance)*
 11. **Legacy non-expiring token Secrets** (`kubernetes.io/service-account-token`),
     especially copies taken outside the cluster for scanners or CI. Rotate
-    them, or move to short-lived `kubectl create token`.
+    them, or move to short-lived `kubectl create token`. Expiry doesn't help
+    against a broken signing key, but it ends "a leaked copy works forever".
+    *(seen again in maintenance)*
 12. **A static, never-expiring cluster-admin credential** (for example LKE's
     `lke-admin` kubeconfig). Regenerating it is cleanup, not a fix.
     **Inventory its copies first:**
     - kubeconfigs on the `KUBECONFIG` path;
     - stray copies in Downloads;
     - AI-agent session logs;
-    - CI secrets;
+    - CI secrets and GitHub Actions secrets;
+    - deploy scripts and tools that bootstrap from it;
     - other machines.
+
+    A reset often just issues another non-expiring token. *(seen again in
+    maintenance)*
 13. **The API server is reachable from the whole internet** (the LKE ACL is
     disabled). An allow-list conflicts with laptops that roam unless traffic
     leaves from a fixed address (for example a Tailscale exit node). This is a
-    decision for me.
+    decision for me. *(seen again in maintenance)*
+42. **Crypto the cluster provider controls:** the cluster CA, API serving
+    certificates and token-signing keys on managed control planes. These are
+    the provider's to rotate, and neither Kubernetes nor the managed providers
+    support ML-DSA yet. They go on the watch list (a Duet monitor), not the
+    project's task list. *(maintenance)*
 
 ## E. Keys and signing outside TLS
 
 14. **Leftover RSA SSH keys** (`~/.ssh/id_rsa`) still authorized on GitHub,
     cloud providers or servers. Retire unused ones. SSH *key exchange* is often
     already PQ (`mlkem768x25519-sha256`); confirm with `ssh -vv`.
-    *(ess-kubernetes)*
+    *(ess-kubernetes; seen again in maintenance)*
+    - Cover every SSH use, not just interactive logins: deploy scripts, CI,
+      Docker contexts and buildx over SSH, git over SSH, deploy keys, CI keys,
+      `authorized_keys`, host key types, and the server's OpenSSH version.
+    - **Hybrid PQ SSH keys** (`ssh-mldsa44-ed25519`) need **OpenSSH 10.6 or
+      later**, which finalized the name. Keys made with 10.5's `@openssh.com`
+      variant would need regenerating. GitHub doesn't accept ML-DSA keys yet,
+      for authentication or signing. *(maintenance, 2026-12-06)*
 15. **Revisit once the affected algorithms are disclosed:** *(ess-kubernetes)*
     - certificate key type;
     - the edge's classical fallback group (X25519 vs P-256);
     - SSH host and user keys;
     - DKIM keys.
+43. **Signing and supply chain:**
+    - git commit and tag signing policy;
+    - release artifact signing;
+    - container image signing (cosign keys are usually ECDSA);
+    - package signing.
+
+    Signatures made and recorded before a break keep their value (for example
+    GitHub's push-time verification record), so **sign now** wherever
+    tamper-evidence matters, and plan the move to hybrid keys when the
+    platforms accept them. *(maintenance)*
+44. **SHA-1 in git object IDs.** Low priority. Nothing announced implicates it,
+    and quantum attacks barely weaken hashes. Note it; don't chase it.
+    *(maintenance)*
 
 ## F. Passkeys / WebAuthn
 
@@ -225,7 +280,10 @@ keys, update manifests. SKILL.md's editing procedure points here.
     registry dump). Every new algorithm, and every weak one, is then advertised
     and accepted automatically. Use **explicit, ordered lists**, and pin the
     default in a test so changing it has to be deliberate.
-30. **No algorithm policy at verification time.** The verifier accepts
+30. **No algorithm policy at verification time.** *(swift-webauthn; seen again
+    in maintenance for app-issued JWTs, webhook signatures, session and API
+    tokens and license keys, which should also be short-lived rather than
+    non-expiring)* The verifier accepts
     whatever algorithm the stored key or token declares: JWT-style "trust the
     `alg` header", or "restrict at registration only". That leaves no kill
     switch for algorithms already in use. Check every verification against an
