@@ -481,8 +481,9 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
     # A code review caught the port case; the first fix for it then ate a path
     # segment from the scp-style case. Both directions are covered here because
     # the two shapes are only distinguishable by what follows the ':'.
-    # shellcheck disable=SC1090
-    . <(sed -n '/^to_https() {/,/^}/p' "$CONFIG_AUDIT")
+    # eval, not `. <(...)`: macOS /bin/bash 3.2 defines nothing when it
+    # sources a process substitution.
+    eval "$(sed -n '/^to_https() {/,/^}/p' "$CONFIG_AUDIT")"
 
     [ "$(to_https 'git@github.com:me/repo.git')"        = 'https://github.com/me/repo.git' ]
     [ "$(to_https 'ssh://git@host:2222/me/repo.git')"   = 'https://host/me/repo.git' ]
@@ -551,8 +552,9 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
 # =============================================================================
 
 @test "config-audit: ver_lt orders versions correctly" {
-    # shellcheck disable=SC1090
-    . <(sed -n '/^ver_lt() {/,/^}/p' "$CONFIG_AUDIT")
+    # eval, not `. <(...)`: macOS /bin/bash 3.2 defines nothing when it
+    # sources a process substitution.
+    eval "$(sed -n '/^ver_lt() {/,/^}/p' "$CONFIG_AUDIT")"
 
     ver_lt 1.2.9 1.3.0                       # older major.minor
     ver_lt 1.2   1.3.0                       # short form
