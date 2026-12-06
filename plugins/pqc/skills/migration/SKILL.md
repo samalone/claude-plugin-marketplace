@@ -107,7 +107,8 @@ you make the edit:
      ML-KEM-768 ciphertexts 1,088 bytes);
    - storage columns, headers and buffers with room for them.
 
-   Tell me that the classical algorithm is a stopgap.
+   Tell me that the classical algorithm is a stopgap, and get the blocking
+   dependency tracked (see the next section).
 3. **Don't silently migrate existing crypto as a side effect** of an unrelated
    task. Changing an algorithm breaks interop and stored data. Say what you
    found and, in a beads project, file a bead for it (`discovered-from` the
@@ -153,6 +154,11 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
      image signing (cosign/sigstore), GPG-signed tags;
    - **identity:** OAuth/OIDC token signing, WebAuthn, API keys signed with
      JWTs;
+   - **across projects:** if the Vigilant MCP tools are available, use
+     `find_dependents` (for example `openssl`, `libssl3`,
+     `golang.org/x/crypto`) to see which registered projects use a crypto
+     package, at which version, and where (lockfile or image). It reports
+     versions only, so you have to compare them against PQC support yourself;
    - **third parties** whose crypto we don't control (Let's Encrypt, APNs, OAuth
      providers, payment processors, SaaS APIs).
 2. **Assess** each finding, and record:
@@ -180,16 +186,78 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
    - **Non-upgradable** (action 6): write a mitigation note covering product,
      algorithm, criticality and path (replace, wait for vendor, or isolate).
      Isolate where practical.
-4. **Third parties.** For anything blocked on a vendor, use
+4. **Anything blocked:** get it tracked, following [Tracking what you can't
+   update yet](#tracking-what-you-cant-update-yet). Use
    [vendor-questions.md](references/vendor-questions.md) to say what's known
-   about their roadmap and what to watch. Don't contact vendors without asking
-   me.
+   about a vendor's roadmap. Don't contact vendors without asking me.
 5. **Report** as a table grouped by NSA action, then a short list of what is
    blocked and on whom. In a beads project, offer to file one bead per finding
    group. Don't file them without asking.
 6. **Send what's new to the maintainer session** (see below): anything the
    references don't cover yet, such as a library's PQC support, a vendor's
    roadmap, or a pattern the scanner missed.
+
+## Tracking what you can't update yet
+
+When a migration is blocked on something outside the project (a library
+without PQC, a base image on an old OpenSSL, a provider or CA that doesn't
+offer PQC), it must be tracked, never just noted. This is decision D-3.
+**Vigilant comes first, for what it can see. Claude Duet takes the rest.**
+
+**What Vigilant can and can't do** (from the vigilant session, vigilant@66be82e,
+2026-12-06):
+
+- **It tracks:**
+  - vulnerabilities in lockfile dependencies (osv-scanner) and container images
+    (trivy);
+  - end of life and "outdated" patch levels (endoflife.date), including
+    `components` declared as `product@version` for things no scanner sees;
+  - staleness of third-party apt repositories;
+  - stale pins on images another registered project builds;
+  - redeploys needed when a cluster runs an old digest.
+- **It doesn't track features.** It will **not** notice that a library gained
+  ML-KEM, or that OpenSSL 3.5 landed in a base image, unless that release
+  also fixed a CVE or moved an end-of-life date. There's no "tell me when X
+  supports PQC" request, built or planned.
+
+**So, for each blocked dependency, do both of these:**
+
+1. **Vigilant: keep the stopgap safe.** The classical version you're stuck on
+   still needs security fixes and an end-of-life warning. Call `project_status`
+   with the working directory as `path`.
+   - If the project isn't registered, or the dependency isn't covered, propose
+     a `register_project` call to me, covering whichever applies: `images`,
+     `kustomize`, `builds`, `components` such as `"openssl@3.0"`, `apt_repos`.
+   - Ask me for `tier` and `deployed`; don't guess them. Then run
+     `scan_project`.
+   - `record_resolution` with `waiting-upstream` applies only to an existing
+     finding in someone else's image. Use it only with a reason I agree to.
+   - If the Vigilant MCP tools aren't available in this session, say so.
+2. **Claude Duet: watch for the PQC milestone.** Vigilant can't see it, so ask
+   me to add a monitor in Claude Duet. You can't add it yourself. Give me a
+   ready-to-paste request:
+
+   ```text
+   Monitor request (from <project>, <date>)
+   Watch:      <library / service / CA / platform> for <the specific capability,
+               e.g. "ML-KEM / X25519MLKEM768 in TLS">
+   Where:      <release notes, changelog, roadmap or status URL>
+   Fires when: <the observable condition, e.g. "a release whose notes mention ML-KEM">
+   Unblocks:   <project> — <file or component> — <what we will change>
+   Until then: <stopgap in place; Vigilant coverage: yes/no>
+   ```
+
+**What usually goes to Duet:** every PQC capability milestone, including
+OpenSSL, BoringSSL, Go, .NET, CryptoKit and Python `cryptography` releases
+treated as features; SaaS/API providers, CDNs, cloud load balancers and managed
+databases; CAs and the WebPKI (for example PQC certificates from Let's
+Encrypt); OS and browser support; HSM/KMS vendors; vendor roadmaps; dev-machine
+tooling; mobile runtime platforms; anything not in a registered repo's
+lockfiles, images, clusters or declared components.
+
+In the audit report, give each blocked item its tracking status: Vigilant
+(registered, and which finding or component), Duet (request given to me), or
+untracked, with the reason.
 
 ## Keeping this skill current
 

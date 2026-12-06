@@ -6,6 +6,19 @@ D-n**; don't delete it.
 
 ---
 
+## D-3 · 2026-12-06 · Blocked dependencies: Vigilant first, then Claude Duet
+
+When a project depends on an external library or service that can't be updated
+right away, track it in **Vigilant** (my dependency scanner, samalone/vigilant)
+first. For anything Vigilant can't track, the agent asks me to add a monitor in
+**Claude Duet**. Agents don't create Duet monitors themselves.
+
+**Why:** Vigilant already notifies me about the libraries my projects use, so
+it's the first place to look. It tracks vulnerabilities, end of life and
+staleness, not features (confirmed with the vigilant session, vigilant@66be82e).
+So in practice a blocked PQC migration needs both: Vigilant keeps the classical
+stopgap patched, and Duet watches for the PQC milestone.
+
 ## D-2 · 2026-12-06 · One session maintains this skill
 
 The `claude-plugin-marketplace` session is the only editor. Other sessions send
