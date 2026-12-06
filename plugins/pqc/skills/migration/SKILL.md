@@ -164,8 +164,9 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
    - **third parties** whose crypto we don't control (Let's Encrypt, APNs, OAuth
      providers, payment processors, SaaS APIs).
    Then work through [checklist.md](references/checklist.md): inbound TLS,
-   outbound TLS, backups, Kubernetes credentials, SSH keys, and its list of
-   things already known to be fine.
+   outbound TLS, backups, Kubernetes credentials, SSH keys, passkeys/WebAuthn,
+   how crypto libraries are pinned, and its list of things already known to be
+   fine.
 2. **Probe on the wire.** Config says what *should* happen; a probe shows what
    does. Use `openssl s_client -groups X25519MLKEM768:X25519` (OpenSSL 3.5+)
    against every public hostname **and** every third-party API the app calls,

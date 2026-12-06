@@ -62,7 +62,7 @@ key exchange, ML-DSA-65 for signatures.
 | Swift on Linux | URLSession uses libcurl and the system OpenSSL. Ubuntu 24.04 ships OpenSSL 3.0.13, so no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Apple platforms are different; see the Apple row. |
 | Go tools from distro packages | Built with Go before 1.24, they offer only the pre-standard Kyber draft and fall back to X25519 (for example apt's `rclone`) [verified 2026-12-06, ess-kubernetes] | n/a | Use upstream releases. |
 | nginx / ingress-nginx | `ssl_ecdh_curve X25519MLKEM768:X25519;` when built against OpenSSL 3.5+; the ingress-nginx ConfigMap key is `ssl-ecdh-curve` [model] | n/a | Check the controller image's OpenSSL version. |
-| Browsers / WebAuthn | n/a | Passkeys are classical (ES256/EdDSA), with no PQC passkeys [model] | Platform blocked. |
+| Browsers / WebAuthn | n/a | Passkeys are classical (ES256 −7, EdDSA −8, RS256 −257), with no PQC passkeys [model]. COSE identifiers for ML-DSA have been assigned (ML-DSA-44/65/87 = −48/−49/−50) [model: check the IANA COSE registry] | Platform blocked. Some server libraries' defaults still include RS1 (−65535) [verified 2026-12-06, registrar]. See checklist.md §F. |
 
 ## Third parties, probed
 

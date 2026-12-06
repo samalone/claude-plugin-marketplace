@@ -74,7 +74,8 @@ holds.
 Service-account tokens are RSA-signed (RS256) by default. These items reduce
 exposure; they don't migrate the crypto. *(ess-kubernetes)*
 
-10. **Pods mount service-account tokens they never use.**
+10. **Pods mount service-account tokens they never use.** *(ess-kubernetes;
+    seen again in registrar)*
     - The default is `automountServiceAccountToken: true`. A mounted token lets
       the pod reach the API server, and the issuer's JWKS (the signing public
       key) is often readable by `system:serviceaccounts`.
@@ -82,7 +83,14 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
       and no API calls.
     - Keep tokens for controllers, operators, cert-manager, gateways, CSI
       drivers and log agents.
+    - Before turning it off, confirm that nothing in the pod reads
+      `/var/run/secrets/kubernetes.io/serviceaccount` or calls the API.
+      *(registrar)*
+    - Check the RBAC bound to each namespace's `default` service account too.
+      *(registrar)*
     - Check **running pods**, not just manifests.
+    - This only reduces exposure. The real fix is a signing-key change by the
+      cluster provider, so ask me for a Duet monitor on it.
 11. **Legacy non-expiring token Secrets** (`kubernetes.io/service-account-token`),
     especially copies taken outside the cluster for scanners or CI. Rotate
     them, or move to short-lived `kubectl create token`.
@@ -111,7 +119,66 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     - SSH host and user keys;
     - DKIM keys.
 
-## F. Already fine: exclude these from the work list
+## F. Passkeys / WebAuthn
+
+*(registrar, 2026-12-06)* Passkeys are classical today (no authenticator does
+ML-DSA yet). The work now is removing legacy algorithms and getting ready for
+agility.
+
+16. **The library's default algorithm list includes weak legacy entries.** A
+    server that advertises its WebAuthn library's defaults in
+    `pubKeyCredParams` inherits whatever is in them; registrar's included
+    **RS1** (RSA with SHA-1, COSE −65535). Set the list explicitly.
+17. **Inventory stored credentials before dropping an algorithm.**
+    - The algorithm usually isn't a column. It sits inside the stored COSE
+      public key, at CBOR map label 3.
+    - Decode a key prefix to audit it. For example `pQECAyYg…` decodes to
+      `A5 01 02 03 26`: kty 2 (EC2), alg −7 (ES256).
+    - Common values: −7 ES256, −8 EdDSA, −257 RS256, −65535 RS1.
+    - Gotcha: keys are often stored as **unpadded base64url**, which SQL
+      `FROM_BASE64` returns as NULL. Decode in code, or pad and translate
+      first.
+18. **Nothing records which algorithm was used.** Without a per-credential or
+    per-session record, the app can't enforce a policy such as "admins must
+    use a quantum-resistant algorithm." When you add one, take the algorithm
+    from **signature verification**. Don't use credential metadata the client
+    declared; under `none` attestation it is unverified.
+19. **No algorithm agility.**
+    - Can the app restrict allowed algorithms per ceremony or per role?
+    - Can its library take ML-DSA once authenticators support it?
+    - Usually the library has to change first. Track that wait in Vigilant and
+      Duet.
+20. **Client code that edits the algorithm list.** Look in browser or app code
+    that builds WebAuthn requests for hard-coded, filtered or reordered lists.
+    Passing the server's list through untouched is the good case.
+21. **Exhaustive switches over algorithm enums.** These can break, or silently
+    mishandle new values, when a library adds PQC identifiers. Give them a safe
+    default branch.
+22. **No end-to-end ceremony tests.** Unit tests rarely run a real
+    registration or assertion. After any crypto library change, the real check
+    is a manual sign-in with an **existing** credential and with a **newly
+    registered** one.
+    - Gotcha: some password managers (1Password) keep one passkey per account
+      per site, so registering a new one replaces the old one.
+23. **Check the RP ID and origin before calling a failure a crypto
+    regression.** Passkeys are bound to their RP ID, so a test from the wrong
+    hostname fails in a way that looks like breakage.
+
+## G. Crypto libraries in the supply chain
+
+24. **A crypto library is tracked on a moving branch, or on a pre-release.**
+    - Pin it exactly, to a tag or to a fork we own, so upstream API changes
+      (for example credential-ID type changes sitting in open PRs) can't
+      arrive through a routine package update.
+    - Then every crypto fix becomes an explicit pin bump that gets tested.
+
+    *(registrar)*
+25. **Transitive consumers.** Projects that get a crypto library through an
+    intermediate package (an auth middleware, say) need that package updated
+    too. Find every consumer, not just the direct dependents. Vigilant's
+    `find_dependents` helps across projects. *(registrar)*
+
+## H. Already fine: exclude these from the work list
 
 These negotiated ML-KEM on 2026-12-06 *(ess-kubernetes)*:
 
