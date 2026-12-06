@@ -8,7 +8,9 @@ the top, with the date read.
 
 ## NIST statement on cryptographic security research (2026-12-03): reported, not confirmed
 
-- **Reported by:** the maintenance session, and by CASRAI, a secondary source:
+- **Reported by:** the maintenance session, which got it from a web-search
+  summary built on secondary blogs and aggregators; it never saw a nist.gov
+  page. The only source this session found is CASRAI, also secondary:
   https://casrai.org/news/nist-evaluates-accelerated-post-quantum-cryptography-deprecation-timeline-2026
   (found 2026-12-06).
 - **Reportedly says:** NIST reaffirms confidence in its finalized PQC standards
