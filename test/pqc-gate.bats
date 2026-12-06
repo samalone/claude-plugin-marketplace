@@ -84,3 +84,13 @@ edit_json() {
     run "$GATE" <<<"$(edit_json s10 /p/a.swift 'Curve25519.KeyAgreement')"
     [ "$(jq -r .hookSpecificOutput.permissionDecision <<<"$output")" = deny ]
 }
+
+@test "Windows backslash paths to SSH config are gated by path" {
+    run "$GATE" <<<"$(edit_json s11 'C:\Users\me\.ssh\ssh_config' 'Host *')"
+    [ "$(jq -r .hookSpecificOutput.permissionDecision <<<"$output")" = deny ]
+}
+
+@test "Windows backslash paths to key files are gated by path" {
+    run "$GATE" <<<"$(edit_json s12 'C:\certs\server.pem' 'x')"
+    [ "$(jq -r .hookSpecificOutput.permissionDecision <<<"$output")" = deny ]
+}

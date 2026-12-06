@@ -64,7 +64,10 @@ hit=$(printf '%s\n' "$tool_input" | grep -oEf "$patterns" 2>/dev/null | head -n 
 if [ -z "$hit" ]; then
 	path=$(printf '%s' "$input" |
 		sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' |
-		head -n 1)
+		head -n 1 |
+		sed 's|\\\\|/|g; s|\\|/|g')
+	# On Windows, file_path arrives with backslash separators (JSON-escaped as
+	# \\), even under Git Bash. Normalize to / so the patterns below match.
 	case "$path" in
 	*.pem | *.crt | *.cer | *.key | *.pub | *.p12 | *.pfx | *.csr | \
 		*/sshd_config | */ssh_config | */sshd_config.d/* | */ssh_config.d/* | \
