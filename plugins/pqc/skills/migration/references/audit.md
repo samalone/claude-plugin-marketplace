@@ -36,7 +36,9 @@ Run the scanner over the project:
 ```
 
 On Windows, run it from Git Bash. It prints `file:line:text` for every line
-matching the plugin's pattern list.
+matching the plugin's pattern list, with connection-string credentials masked.
+**Its output can still contain secrets: never paste it raw into a report, bead
+or issue.**
 It over-matches on purpose, so read the hits rather than counting them. Then
 cover what grep can't see:
 
@@ -56,6 +58,10 @@ cover what grep can't see:
   example `openssl`, `libssl3`, `golang.org/x/crypto`) shows which registered
   projects use a crypto package, at which version, and where. It reports
   versions only, so compare them against PQC support yourself;
+- **in-house wrapper libraries:** crypto often lives in the organization's own
+  packages (for example `<Org>.*` NuGet or npm references), and the app only
+  calls wrapper methods, so the app repo can show no crypto at all. List
+  those references and scan their source repositories too *(antigen-plus)*;
 - **third parties** whose crypto we don't control: CAs, APNs, OAuth providers,
   payment processors, SaaS APIs.
 

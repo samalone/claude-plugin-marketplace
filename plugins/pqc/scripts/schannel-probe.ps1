@@ -38,6 +38,9 @@ param([string]$OpenSsl)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
+# Any unexpected error means "could not test" (2), never "classical only" (1).
+trap { Write-Host "  ERROR: $($_.Exception.Message)"; Write-Host '  RESULT: INCONCLUSIVE (script error).'; exit 2 }
+
 function Get-OpenSslVersion([string]$exe) {
     try {
         $v = & $exe version 2>$null
@@ -137,8 +140,10 @@ function Test-Server([string]$exe, [string]$dir, [string]$groups) {
 # ---- machine facts
 Write-Host '== Machine'
 $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+# ProductName still says "Windows 10" on Windows 11; the build number tells them apart.
+$product = if ([int]$cv.CurrentBuild -ge 22000) { $cv.ProductName -replace 'Windows 10', 'Windows 11' } else { $cv.ProductName }
 $display = if ($cv.PSObject.Properties['DisplayVersion']) { $cv.DisplayVersion } else { '' }
-Write-Host ("  {0} {1}, build {2}.{3}" -f $cv.ProductName, $display, $cv.CurrentBuild, $cv.UBR)
+Write-Host ("  {0} {1}, build {2}.{3}" -f $product, $display, $cv.CurrentBuild, $cv.UBR)
 Write-Host ("  PowerShell {0} {1}, CLR {2}" -f $PSVersionTable.PSEdition, $PSVersionTable.PSVersion, [System.Environment]::Version)
 foreach ($kb in 'KB5089573', 'KB5095091') {
     $hf = Get-HotFix -Id $kb -ErrorAction SilentlyContinue
@@ -164,15 +169,21 @@ $dir = Join-Path ([System.IO.Path]::GetTempPath()) ("pqc-schannel-" + [guid]::Ne
 New-Item -ItemType Directory -Path $dir | Out-Null
 try {
     $env:MSYS_NO_PATHCONV = '1'   # stop MSYS from rewriting /CN=localhost into a path
+    # openssl req writes progress to stderr. Under 'Stop', Windows PowerShell
+    # 5.1 turns any native stderr into a terminating error, even with 2>$null.
+    $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     & $OpenSsl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 `
         -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' `
-        -keyout (Join-Path $dir 'key.pem') -out (Join-Path $dir 'cert.pem') 2>$null | Out-Null
+        -keyout (Join-Path $dir 'key.pem') -out (Join-Path $dir 'cert.pem') 2>&1 | Out-Null
+    $ErrorActionPreference = $eap
     if (-not (Test-Path (Join-Path $dir 'cert.pem'))) { throw 'openssl req failed to create the test certificate' }
 
     Write-Host '== Probe 1: server accepts X25519MLKEM768 or X25519; what does the client offer?'
     $r1 = Test-Server $OpenSsl $dir 'X25519MLKEM768:X25519'
     Write-Host "  $($r1.Detail)"
-    $groupLines = @($r1.Page -split "`r?`n" | Where-Object { $_ -match '(?i)group|curve' })
+    # Only the client's groups: the -www page also echoes s_server's own
+    # command line, which names the server's groups (and the temp path).
+    $groupLines = @($r1.Page -split "`r?`n" | Where-Object { $_ -match '^(Supported|Shared) (groups|curves|elliptic curves):' })
     $groupLines | ForEach-Object { Write-Host "  server saw: $_" }
 
     Write-Host '== Probe 2: server accepts ONLY X25519MLKEM768'
@@ -180,7 +191,7 @@ try {
     Write-Host "  $($r2.Detail)"
 
     Write-Host '== Result'
-    $offered = ($groupLines -join ' ') -match 'X25519MLKEM768'
+    $offered = @($groupLines | Where-Object { $_ -match '^Supported' -and $_ -match '(?i)X25519MLKEM768' }).Count -gt 0
     if ($r2.Ok) {
         Write-Host '  OFFERS X25519MLKEM768: this client stack negotiates hybrid post-quantum key exchange.'
         $code = 0

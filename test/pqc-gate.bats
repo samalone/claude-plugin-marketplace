@@ -94,3 +94,26 @@ edit_json() {
     run "$GATE" <<<"$(edit_json s12 'C:\certs\server.pem' 'x')"
     [ "$(jq -r .hookSpecificOutput.permissionDecision <<<"$output")" = deny ]
 }
+
+@test "scanner masks connection-string credentials in its hits" {
+    mkdir -p "$BATS_TEST_TMPDIR/proj"
+    echo 'cs = "Server=db;User ID=sa;Password=hunter2;Encrypt=False"' > "$BATS_TEST_TMPDIR/proj/t.vb"
+    run "$SCAN" "$BATS_TEST_TMPDIR/proj"
+    [[ "$output" == *t.vb:1:* ]]
+    [[ "$output" == *"Password=<redacted>"* ]]
+    [[ "$output" != *hunter2* ]]
+    [[ "$output" != *"=sa;"* ]]
+}
+
+@test "scanner skips .NET build output and finds XML-escaped keys" {
+    mkdir -p "$BATS_TEST_TMPDIR/proj/bin" "$BATS_TEST_TMPDIR/proj/obj"
+    echo '<value>&lt;RSAKeyValue&gt;&lt;Modulus&gt;AQAB</value>' > "$BATS_TEST_TMPDIR/proj/app.config"
+    echo 'Dim b As New SqlConnectionStringBuilder(cs)' > "$BATS_TEST_TMPDIR/proj/db.vb"
+    echo 'RSACryptoServiceProvider' > "$BATS_TEST_TMPDIR/proj/bin/x.vb"
+    echo 'RSACryptoServiceProvider' > "$BATS_TEST_TMPDIR/proj/obj/x.vb"
+    run "$SCAN" "$BATS_TEST_TMPDIR/proj"
+    [[ "$output" == *app.config:1:* ]]
+    [[ "$output" != *db.vb* ]]
+    [[ "$output" != */bin/* ]]
+    [[ "$output" != */obj/* ]]
+}

@@ -86,7 +86,9 @@ $classes = [ordered]@{
 $pqc = '(?i)ML-?KEM|ML-?DSA|SLH-?DSA|Composite|LMS|XMSS|HSS|Kyber|Dilithium|SPHINCS|FN-?DSA|Falcon'
 
 $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-Write-Host ("{0}, build {1}.{2}; PowerShell {3} {4}" -f $cv.ProductName, $cv.CurrentBuild, $cv.UBR,
+# ProductName still says "Windows 10" on Windows 11; the build number tells them apart.
+$product = if ([int]$cv.CurrentBuild -ge 22000) { $cv.ProductName -replace 'Windows 10', 'Windows 11' } else { $cv.ProductName }
+Write-Host ("{0}, build {1}.{2}; PowerShell {3} {4}" -f $product, $cv.CurrentBuild, $cv.UBR,
             $PSVersionTable.PSEdition, $PSVersionTable.PSVersion)
 
 $found = 0

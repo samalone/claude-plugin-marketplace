@@ -382,7 +382,10 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
     - record the certificate algorithm and size, the timestamp authority (its
       RFC 3161 signature is classical too), and the signing hardware (eToken,
       YubiHSM) and whether it can do ML-DSA;
-    - `Get-AuthenticodeSignature`, `signtool verify /pa /v`.
+    - `Get-AuthenticodeSignature`, `signtool verify /pa /v`;
+    - stale signing steps: an old `signtool sign /a` with no `/fd` (in, say,
+      an MSBuild `BeforePublish` target) picks a certificate automatically
+      and defaults to a SHA-1 file digest.
 58. **Committed `*_TemporaryKey.pfx`** (ClickOnce leftovers), often
     password-less: `certutil -dump -p "" file.pfx`. Also `.snk` strong-name
     keys, and whether any project still references them.

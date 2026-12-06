@@ -25,10 +25,10 @@ cryptography\.hazmat\.primitives\.asymmetric|\bfrom nacl\b|\bimport nacl\b|\bPyN
 \b(jwt\.verify|jwtVerify|JWTVerifier|JWSAlgorithm|SignatureAlgorithm|verifySignature)\b
 \b(sops|ssh-mldsa44-ed25519|mldsa)\b
 \b(rotationPolicy|cert-manager)\b
-\b(RSACryptoServiceProvider|RSACng|RSAOpenSsl|ECDsaCng|ECDsaOpenSsl|ECDiffieHellman(Cng)?|DSACryptoServiceProvider|RSAParameters|ECParameters|CspParameters|CngKey|CngAlgorithm)\b|\bRSA\.Create\b|\bECDsa\b|<RSAKeyValue>|\b(FromXmlString|ToXmlString)\b
+\b(RSACryptoServiceProvider|RSACng|RSAOpenSsl|ECDsaCng|ECDsaOpenSsl|ECDiffieHellman(Cng)?|DSACryptoServiceProvider|RSAParameters|ECParameters|CspParameters|CngKey|CngAlgorithm)\b|\bRSA\.Create\b|\bECDsa\b|(<|&lt;)RSAKeyValue(>|&gt;)|\b(FromXmlString|ToXmlString)\b
 \b(SignData|VerifyData|SignHash|VerifyHash|RSAEncryptionPadding|RSASignaturePadding|X509Certificate2?|X509Store|X509Chain)\b
 \b(JwsAlgorithm|JweAlgorithm|SecurityAlgorithms)\.|\b(SigningCredentials|RsaSecurityKey|ECDsaSecurityKey|JwtSecurityTokenHandler|JsonWebTokenHandler)\b
 \b(SslStream|SslProtocols|SecurityProtocolType|ServicePointManager|ServerCertificateValidationCallback|ServerCertificateCustomValidationCallback|TlsCipherSuite|SslClientAuthenticationOptions)\b
-\b(TrustServerCertificate|HostNameInCertificate|SqlConnectionStringBuilder)\b|\bEncrypt[[:space:]]*=
+\b(TrustServerCertificate|HostNameInCertificate)\b|\bEncrypt[[:space:]]*=
 \b(signtool|AssemblyOriginatorKeyFile|SignAssembly|DelaySign|SignManifests|ManifestCertificateThumbprint|ManifestKeyFile)\b
 \b(MLKem|MLDsa|SlhDsa|CompositeMLDsa|CompositeMLKem)\b

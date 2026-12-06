@@ -18,12 +18,20 @@ patterns="$dir/patterns.ere"
 
 prune='-name .git -o -name node_modules -o -name .build -o -name build -o -name DerivedData -o -name vendor -o -name Pods -o -name Carthage -o -name .venv -o -name venv -o -name dist -o -name target -o -name .beads -o -name __pycache__ -o -name bin -o -name obj -o -name packages -o -name .vs -o -name artifacts -o -name TestResults'
 
+# Connection strings match the TLS patterns (Encrypt=...), and test code often
+# carries credentials in them. Mask the values so they never reach the
+# agent's context or a pasted report.
+redact() {
+	sed -E 's/((Password|PASSWORD|password|Pwd|PWD|pwd|User ID|User Id|UID|Uid|AccountKey|SharedAccessKey)[[:space:]]*=[[:space:]]*)[^;"'"'"'<]*/\1<redacted>/g'
+}
+
 echo "## Lines matching public-key crypto patterns"
 # shellcheck disable=SC2086
 # One grep per batch of files, not one per file: process creation is slow
 # under Git Bash on Windows, where the per-file loop took minutes.
 find "$root" \( $prune \) -prune -o -type f -size -2M -print0 2>/dev/null |
-	xargs -0 grep -IHnEf "$patterns" 2>/dev/null || true
+	xargs -0 grep -IHnEf "$patterns" 2>/dev/null |
+	redact || true
 
 echo
 echo "## Key, certificate and SSH config files"
