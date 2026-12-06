@@ -35,7 +35,8 @@ Run the scanner over the project:
 "${CLAUDE_PLUGIN_ROOT}/scripts/pqc-scan.sh" [dir]
 ```
 
-It prints `file:line:text` for every line matching the plugin's pattern list.
+On Windows, run it from Git Bash. It prints `file:line:text` for every line
+matching the plugin's pattern list.
 It over-matches on purpose, so read the hits rather than counting them. Then
 cover what grep can't see:
 
@@ -64,6 +65,18 @@ fine. Check signing and verification code against
 [signing-rules.md](signing-rules.md).
 
 ## 2. Probe on the wire
+
+**On Windows**, first check the machine's own TLS client, which servers' probes
+can't show (checklist items 51 and 52). Run each under Windows PowerShell 5.1
+**and** pwsh 7:
+
+```powershell
+& "$env:CLAUDE_PLUGIN_ROOT\scripts\schannel-probe.ps1"   # does SChannel offer X25519MLKEM768? needs OpenSSL 3.5+
+& "$env:CLAUDE_PLUGIN_ROOT\scripts\cng-pqc.ps1"          # which ML-KEM / ML-DSA algorithms CNG has
+```
+
+Both are read-only. If `CLAUDE_PLUGIN_ROOT` isn't set in your shell, find the
+plugin under `~/.claude/plugins/cache/samalone-plugins/pqc/`.
 
 Config says what *should* happen; a probe shows what does. Use
 `openssl s_client -groups X25519MLKEM768:X25519` (OpenSSL 3.5+, or you get a

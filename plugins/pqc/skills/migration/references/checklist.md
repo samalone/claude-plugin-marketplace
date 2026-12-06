@@ -343,10 +343,12 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
     per-connection groups API, so an app can't turn the hybrid on: it's
     machine policy, and belongs in guidance for customers' IT. See
     platforms.md for the sources; the exact enablement steps aren't verified.
+    Check a machine with `scripts/schannel-probe.ps1`.
 52. **CNG has PQC primitives even where SChannel doesn't use them.**
     `BCryptEnumAlgorithms` lists ML-KEM and Composite-ML-KEM **only** under
     operation class `0x80` (key encapsulation); the usual `0x7F` mask hides
     them. ML-DSA and Composite-ML-DSA appear under signatures.
+    `scripts/cng-pqc.ps1` lists them per class.
 53. **.NET Framework 4.x has no PQC types.** The paths are .NET 10
     (`MLKem`, `MLDsa`, `SlhDsa`; check `IsSupported`), CNG via P/Invoke, or
     BouncyCastle. For a net4x app, a runtime migration is part of the PQC plan.

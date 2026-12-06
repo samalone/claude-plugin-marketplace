@@ -17,3 +17,7 @@
 # ignore a trailing \r in a pattern file; another grep build would treat it as
 # a literal, silently breaking the last alternative on every line.
 *.ere text eol=lf
+
+# PowerShell scripts. Windows PowerShell 5.1 reads LF fine; keep them ASCII,
+# since it reads UTF-8 without a BOM as the ANSI code page.
+*.ps1 text eol=lf

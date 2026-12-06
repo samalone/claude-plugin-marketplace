@@ -189,6 +189,8 @@ Shared guidance and decisions for migrating my projects off classical public-key
 - **PreToolUse hook** (`pqc-gate.sh`, on Edit/Write): denies the first edit in a session that touches public-key material, with a reason telling the agent to load the skill and retry. The retry and later edits pass. A hook's `additionalContext` would arrive next to the tool result, after the edit, which is too late. Silent on non-crypto edits, so it is safe to enable globally. `PQC_GATE=off` disables it.
 - **Scanner** (`pqc-scan.sh [dir]`): the audit's inventory step, grepping with the same pattern list as the hook.
 
+- **Windows probes** (`schannel-probe.ps1`, `cng-pqc.ps1`): read-only PowerShell checks of whether the machine's own TLS client (SChannel) offers the hybrid group, and which post-quantum algorithms CNG has. They run under Windows PowerShell 5.1 and pwsh 7.
+
 **Windows:** the hook and scanner are POSIX shell scripts, so they need Git for Windows. Claude Code runs hook commands in Git Bash when it's installed. Without it, hooks fall back to PowerShell, where these scripts can't run. The skill itself works everywhere.
 
 **Maintenance.** The skill changes as the strategy does. One session, in this repo, is its only editor. Other projects' sessions send it findings instead of editing the plugin. Every change bumps the plugin version, so installed copies pick it up.

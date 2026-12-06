@@ -20,10 +20,10 @@ prune='-name .git -o -name node_modules -o -name .build -o -name build -o -name 
 
 echo "## Lines matching public-key crypto patterns"
 # shellcheck disable=SC2086
-find "$root" \( $prune \) -prune -o -type f -size -2M -print 2>/dev/null |
-	while IFS= read -r f; do
-		grep -IHnEf "$patterns" "$f" 2>/dev/null || true
-	done
+# One grep per batch of files, not one per file: process creation is slow
+# under Git Bash on Windows, where the per-file loop took minutes.
+find "$root" \( $prune \) -prune -o -type f -size -2M -print0 2>/dev/null |
+	xargs -0 grep -IHnEf "$patterns" 2>/dev/null || true
 
 echo
 echo "## Key, certificate and SSH config files"
