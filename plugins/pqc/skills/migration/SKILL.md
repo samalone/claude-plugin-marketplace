@@ -70,16 +70,21 @@ What follows from that:
 
 ## Current policy
 
-From [decisions.md](references/decisions.md). Rows marked *open* aren't decided
-yet.
+From [decisions.md](references/decisions.md), where each decision's
+reasoning lives.
 
 | Use | Default for my projects |
 |---|---|
 | Key exchange (TLS, SSH, HPKE, VPN) | Hybrid **X25519 + ML-KEM-768**: `X25519MLKEM768` in TLS (RFC 10024, **TLS 1.3 only**), `mlkem768x25519-sha256` in SSH (D-1) |
-| Signatures, including software and release signing | **ML-DSA-65** (D-1). Whether to pair it with a classical signature is *open*. For PKI, NSA advises a parallel PQC chain, not composite certificates |
+| Signatures, including software and release signing | **ML-DSA-65** (D-1). Hybrid only where a standard hybrid exists, such as OpenSSH's `ssh-mldsa44-ed25519`. Elsewhere, ML-DSA alone in a parallel chain beside the classical one; no composite certificates (D-7) |
 | Roots of trust, firmware, verifiers that can't be updated | Hash-based: **LMS or XMSS** (single-tree) when the signing state can live in an HSM; otherwise **SLH-DSA**. Top priority |
-| A classical stopgap where PQC is impossible today | *Open.* NSA's interim choice is P-384 / RSA-3072+, which excludes Ed25519 and X25519. Meanwhile, don't swap algorithms on speculation |
-| Symmetric and hashing | Unchanged. AES-256 vs AES-128 for new code is *open*; don't churn existing AES-128 |
+| A classical stopgap where PQC is impossible today | The **platform's mainstream default** (Ed25519/X25519, ES256, the CA's default), built for agility. **Don't** swap one classical algorithm for another on speculation (D-4) |
+| Classical fallbacks in TLS | Where we control every client: require TLS 1.3 and hybrid-only once verified. Public endpoints: keep an X25519 fallback, log version and group, decide per endpoint (D-5) |
+| Symmetric and hashing | **AES-256** (or ChaCha20-Poly1305) for new code; don't churn existing AES-128 (D-8) |
+
+**Deadlines (D-6):** hybrid key exchange on everything we control by
+**2027-03-31**; everything else we control by **2027-06-30**. Vendor-blocked
+items have no date and are tracked instead.
 
 This is the NIST-default baseline. CNSA 2.0 (ML-KEM-1024, ML-DSA-87, AES-256,
 SHA-384) is stricter and binds only National Security Systems. If a project
@@ -114,7 +119,7 @@ edit:
    - build in **crypto agility**: algorithm identifiers stored alongside keys
      and signatures, and room for PQC sizes (ML-DSA-65: 1,952-byte keys and
      3,309-byte signatures; ML-KEM-768: 1,088-byte ciphertexts);
-   - tell me the classical choice is a stopgap;
+   - use the platform's mainstream default (D-4), and tell me it's a stopgap;
    - get the blocker tracked ([tracking.md](references/tracking.md)).
 3. **If the code signs or verifies, follow
    [signing-rules.md](references/signing-rules.md).** The core rules:

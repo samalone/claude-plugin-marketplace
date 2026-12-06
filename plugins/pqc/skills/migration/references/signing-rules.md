@@ -71,9 +71,10 @@ unknown values (with `@unknown default` where the language has one).
     - Changing a default to refuse weak algorithms is a deliberate behaviour
       break: document it in release notes.
 37. **Hybrid or composite signatures.** NIST allows dual signatures as long as
-    one component is approved, but the identifiers are still settling. Defer
-    unless producers already emit them. This is input to the open question in
-    decisions.md.
+    one component is approved, but the identifiers are still settling.
+    **Policy (D-7):** use a hybrid only where a standard one exists (such as
+    OpenSSH's `ssh-mldsa44-ed25519`); otherwise sign with ML-DSA alone in a
+    parallel chain. No home-made composites.
 38. **Process for changes to verification code:**
     - mutation-test each new check (remove it and confirm a test fails);
     - run a security review on any branch that touches verification;

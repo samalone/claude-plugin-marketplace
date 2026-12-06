@@ -6,6 +6,77 @@ D-n**; don't delete it.
 
 ---
 
+## D-8 · 2026-12-06 · AES-256 for new symmetric encryption
+
+New code uses AES-256 (or ChaCha20-Poly1305). Existing AES-128 is **not**
+churned for this.
+
+**Why:** the cost is negligible, and it matches CNSA 2.0. NIST accepts
+AES-128, so replacing it buys nothing urgent.
+
+## D-7 · 2026-12-06 · Hybrid signatures only where a standard hybrid exists
+
+- Use a hybrid signature where the platform has a **standardized** one. For
+  example, OpenSSH's `ssh-mldsa44-ed25519` (OpenSSH 10.6+).
+- Everywhere else, sign with **ML-DSA alone, in a parallel chain** beside the
+  classical one, as NSA advises for PKI: new credentials from the new chain,
+  dual credentials during the overlap.
+- No home-made composites, and no composite certificates.
+
+**Why:** the sources split. The maintenance session wanted hybrids
+everywhere, as a hedge; NSA and swift-webauthn advised against them, citing
+complexity and identifiers that are still settling. Standard hybrids get the
+hedge without inventing formats.
+
+## D-6 · 2026-12-06 · Staged deadlines for my projects
+
+| By | What |
+|---|---|
+| **2027-03-31** | Hybrid key exchange (`X25519MLKEM768`, `mlkem768x25519-sha256`) on everything we control: public and internal TLS endpoints, our outbound clients, SSH. |
+| **2027-06-30** | Everything else we control: data encrypted to public keys, signing and verification code, certificates and keys we issue, credential-exposure fixes. |
+| *no date* | Items blocked on a vendor, provider or platform. These are tracked in Vigilant and Duet instead (D-3). |
+
+**Why:** key exchange is the harvest-now exposure, and is mostly
+configuration, so it goes first. June 2027 matches Anthropic's and OpenAI's own
+target. NIST's 2030/2035 dates are too late given the disclosures.
+
+**Revisit if:** NIST publishes its reported faster timeline, or the weak family
+is named.
+
+## D-5 · 2026-12-06 · Drop classical fallbacks only where we control every client
+
+- **Endpoints where we control every client** (internal services, APIs only our
+  own apps call): once the hybrid is verified on the wire, require TLS 1.3 and
+  offer only hybrid groups.
+- **Public endpoints:** keep a classical fallback (X25519) after the hybrid. Log
+  the TLS version and negotiated group first, then decide per endpoint whether
+  to require TLS 1.3, from the data.
+
+**Why:** NSA advises "exclusively" the approved profile, but public sites have
+old clients we can't upgrade. The logging step comes from ess-kubernetes.
+
+## D-4 · 2026-12-06 · Classical stopgap: the platform default, built for agility
+
+When new code has to use classical public-key crypto because no PQC option
+exists yet (JWT libraries without ML-DSA, passkeys, public TLS certificates):
+
+- use the platform's mainstream choice: Ed25519/X25519, ES256, or the CA's
+  default key type;
+- carry algorithm identifiers, and leave room for PQC sizes, so it can be
+  swapped later;
+- **don't** migrate existing classical crypto to a different classical
+  algorithm on speculation: no RSA→ECDSA, no X25519→P-384.
+
+**Not adopted:** NSA's CNSA 1.0 interim profile (P-384, RSA-3072+).
+
+**Why:** the weak family is unknown. P-384 hedges nothing over Ed25519 if
+elliptic curves are the problem, and RSA is a guess the other way. Agility is
+what makes the eventual move cheap.
+
+**Revisit when the weak family is named:** certificate key types, the edge's
+fallback group (X25519 vs P-256), SSH host and user keys, and DKIM keys
+(ess-kubernetes's list).
+
 ## D-3 · 2026-12-06 · Blocked dependencies: Vigilant first, then Claude Duet
 
 When a project depends on an external library or service that can't be updated
@@ -56,40 +127,9 @@ For my own projects (none are National Security Systems):
 
 - **NIST's revised timeline.** Reportedly announced on 2026-12-03 but not yet
   published. Suggested Duet monitor: NIST CSRC (IR 8547 / SP 800-131A pages)
-  for the revised deprecation dates.
-- **My own migration deadline.** Anthropic and OpenAI are targeting the first
-  half of 2027 for their own systems. NIST's general dates are 2030 and 2035. I
-  haven't set a target for my projects.
-- **Hybrid signatures.** Should ML-DSA signatures be paired with a classical
-  signature (composite or dual) during the transition, or should ML-DSA stand
-  alone where we control both ends? *Input, 2026-12-06:* the NSA CNSA 2.0 FAQ
-  argues against hybrids in general and against composite certificates in
-  particular. It recommends a parallel PQC chain, with dual credentials during
-  the overlap. NIST IR 8547 allows dual signatures but calls them temporary.
-  swift-webauthn (2026-12-06) suggests deferring hybrid signatures unless
-  producers already emit them, because the identifiers are still settling.
-  The maintenance session (2026-12-06) argues the other way: hybrids
-  (ML-DSA+Ed25519, as in OpenSSH's `ssh-mldsa44-ed25519`) are "the real
-  target", because nobody knows which classical family broke. A possible
-  middle ground: hybrid where the platform has a standard hybrid (SSH);
-  elsewhere, ML-DSA in a parallel chain.
-- **The classical stopgap** where PQC is impossible today. Should it follow
-  NSA's CNSA 1.0 interim choice (P-384 ECDH/ECDSA, RSA-3072+, AES-256,
-  SHA-384), which would mean moving off Ed25519 and X25519? Or should existing
-  Curve25519 use stay until PQC replaces it, since the disclosures name no
-  curve? *Input, 2026-12-06 (ess-kubernetes):* don't switch RSA to ECDSA, or
-  change the fallback group, on speculation. Short-lived ACME certificates make
-  a later switch quick. Revisit the certificate key type, the edge's fallback
-  group (X25519 vs P-256), SSH host and user keys, and DKIM keys once the
-  affected algorithms are disclosed.
-- **Dropping classical fallbacks.** NSA's advisory says that after upgrading,
-  "configure the product to exclusively use the approved cryptography profile."
-  For endpoints where we control every client, should classical-only key
-  exchange be removed once the hybrid works? Public endpoints presumably keep a
-  fallback for old clients. The same goes for requiring TLS 1.3. ess-kubernetes
-  suggests logging the TLS version and group first, to see how many clients
-  would be affected.
-- **AES-256 vs AES-128** for new symmetric use. NIST accepts both. CNSA 2.0
-  requires AES-256.
+  for the revised deprecation dates. When it lands, revisit D-6.
+- **When the weak family is named:** revisit D-1, D-4 and D-7, and re-triage
+  audits by their RSA/EC tags.
 - **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
-  certificates, APNs, OAuth providers): track their roadmaps.
+  certificates, APNs, OAuth providers, cluster providers): track their roadmaps
+  (D-3).

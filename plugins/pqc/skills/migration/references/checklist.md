@@ -29,9 +29,9 @@ holds.
      internal service-to-service TLS, and outbound clients. *(seen again in
      maintenance)*
 2. **TLS 1.2 is still allowed.** Hybrid key exchange exists only in TLS 1.3, so
-   1.2 clients stay classical. Whether to require 1.3 depends on how old the
-   client devices are: it's a decision, so ask me (see "Dropping classical
-   fallbacks" in decisions.md). *(ess-kubernetes)*
+   1.2 clients stay classical. Policy (D-5): require 1.3 where we control every
+   client; on public endpoints, log first (item 3) and decide per endpoint
+   with me. *(ess-kubernetes)*
 3. **Nobody knows how many clients actually get PQ.** Add the TLS version, and
    the negotiated group if the proxy exposes it, to access logs **before**
    deciding item 2. *(ess-kubernetes)*

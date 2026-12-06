@@ -110,7 +110,10 @@ For each finding, record:
    Reduce exposure where practical: unmount unused credentials, restrict source
    IPs, segment the network.
 
-Within each step, quick wins with broad reach go first.
+Within each step, quick wins with broad reach go first. TLS (step 1) and any other key exchange
+fall under the **2027-03-31** deadline; the rest under **2027-06-30** (D-6).
+For public endpoints, keep a classical fallback and log the negotiated group
+before tightening (D-5).
 
 ## 5. Anything blocked
 
