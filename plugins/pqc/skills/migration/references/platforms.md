@@ -65,6 +65,10 @@ key exchange, ML-DSA-65 for signatures.
 | Swift on Linux | URLSession uses libcurl and the system OpenSSL. Ubuntu 24.04 ships OpenSSL 3.0.13, so no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Apple platforms are different; see the Apple row. |
 | Go tools from distro packages | Built with Go before 1.24, they offer only the pre-standard Kyber draft and fall back to X25519 (for example apt's `rclone`) [verified 2026-12-06, ess-kubernetes] | n/a | Use upstream releases. |
 | nginx / ingress-nginx | `ssl_ecdh_curve X25519MLKEM768:X25519;` when built against OpenSSL 3.5+; the ingress-nginx ConfigMap key is `ssl-ecdh-curve` [model] | n/a | Check the controller image's OpenSSL version. |
+| Windows SChannel (the TLS stack for .NET Framework, and for .NET on Windows) | Hybrid groups via KB5089573 (Windows 11 24H2/25H2) and KB5095091 (26H1), **off by default**. Default client groups on build 26300.9974: x25519, secp256r1, secp384r1 [verified 2026-12-06, antigen-plus, local `s_server` test]. Exact enablement policy [unknown]. Sources: Microsoft's [Windows TLS 1.3 and PQC FAQ](https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389) and [TLS supported groups](https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later) | n/a | .NET Framework 4.x and .NET 10 (pwsh) both inherit it [verified 2026-12-06, antigen-plus] |
+| Windows CNG | ML-KEM and Composite-ML-KEM, listed only under operation class `0x80` [verified 2026-12-06, antigen-plus] | ML-DSA, Composite-ML-DSA [verified 2026-12-06, antigen-plus] | |
+| .NET | .NET Framework 4.x: no PQC types. .NET 10: `MLKem`, `SlhDsa`, `CompositeMLDsa`; CNG-backed on Windows; reportedly not on macOS [docs: [What's new in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries)] | .NET 10: `MLDsa` [docs] | Check `IsSupported` at run time |
+| IIS 10 | Negotiates `X25519MLKEM768` on TLS 1.3 [verified 2026-12-06, antigen-plus probe] | n/a | Other hosts on the same domain may not (checklist 60) |
 | Browsers / WebAuthn | n/a | Passkeys are classical (ES256 −7, EdDSA −8, RS256 −257), with no PQC passkeys [model]. COSE ML-DSA is **RFC 9964**: key type AKP = 7, and alg −48/−49/−50 for ML-DSA-44/65/87 [verified 2026-12-06, swift-webauthn, against the IANA registries] | Platform blocked. Some server libraries' defaults still include RS1 (−65535) [verified 2026-12-06, registrar]. See checklist.md §F. |
 
 ## Third parties, probed
@@ -78,3 +82,6 @@ The negotiated group as of the date given. Re-probe before relying on an entry.
 | GitHub SSH | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
 | Gmail SMTP | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
 | api.stripe.com | X25519 only, no PQ | 2026-12-06, ess-kubernetes |
+| api.nuget.org | ML-KEM negotiated | 2026-12-06, antigen-plus |
+| github.com (HTTPS), nuget.pkg.github.com, ghcr.io | X25519 only, no PQ | 2026-12-06, antigen-plus |
+| login.microsoftonline.com | inconclusive | 2026-12-06, antigen-plus |

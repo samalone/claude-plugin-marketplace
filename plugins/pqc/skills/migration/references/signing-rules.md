@@ -30,7 +30,9 @@ unknown values (with `@unknown default` where the language has one).
     - **HS256 and the other HMAC JWT algorithms are symmetric, so they are not
       affected.** Don't migrate them for PQC reasons. *(propercourse)* The verifier accepts
     whatever algorithm the stored key or token declares: JWT-style "trust the
-    `alg` header", or "restrict at registration only". That leaves no kill
+    `alg` header", or "restrict at registration only". (In .NET, jose-jwt's
+    `JWT.Decode(token, key)` without its algorithm argument; checklist item
+    56.) That leaves no kill
     switch for algorithms already in use. Check every verification against an
     **explicit allowed set**.
 31. **Policy only global.** Privileged accounts must be able to move to

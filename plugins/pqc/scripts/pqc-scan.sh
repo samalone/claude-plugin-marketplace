@@ -16,7 +16,7 @@ root=${1:-.}
 dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 patterns="$dir/patterns.ere"
 
-prune='-name .git -o -name node_modules -o -name .build -o -name build -o -name DerivedData -o -name vendor -o -name Pods -o -name Carthage -o -name .venv -o -name venv -o -name dist -o -name target -o -name .beads -o -name __pycache__'
+prune='-name .git -o -name node_modules -o -name .build -o -name build -o -name DerivedData -o -name vendor -o -name Pods -o -name Carthage -o -name .venv -o -name venv -o -name dist -o -name target -o -name .beads -o -name __pycache__ -o -name bin -o -name obj -o -name packages -o -name .vs -o -name artifacts -o -name TestResults'
 
 echo "## Lines matching public-key crypto patterns"
 # shellcheck disable=SC2086
@@ -30,6 +30,6 @@ echo "## Key, certificate and SSH config files"
 # shellcheck disable=SC2086
 find "$root" \( $prune \) -prune -o -type f \( \
 	-name '*.pem' -o -name '*.crt' -o -name '*.cer' -o -name '*.key' -o \
-	-name '*.pub' -o -name '*.p12' -o -name '*.pfx' -o -name '*.csr' -o \
+	-name '*.pub' -o -name '*.p12' -o -name '*.pfx' -o -name '*.csr' -o -name '*.snk' -o \
 	-name 'sshd_config' -o -name 'ssh_config' -o -name 'authorized_keys' -o \
 	-name 'known_hosts' \) -print 2>/dev/null

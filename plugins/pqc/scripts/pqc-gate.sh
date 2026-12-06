@@ -69,7 +69,7 @@ if [ -z "$hit" ]; then
 	# On Windows, file_path arrives with backslash separators (JSON-escaped as
 	# \\), even under Git Bash. Normalize to / so the patterns below match.
 	case "$path" in
-	*.pem | *.crt | *.cer | *.key | *.pub | *.p12 | *.pfx | *.csr | \
+	*.pem | *.crt | *.cer | *.key | *.pub | *.p12 | *.pfx | *.csr | *.snk | \
 		*/sshd_config | */ssh_config | */sshd_config.d/* | */ssh_config.d/* | \
 		*/authorized_keys | */known_hosts)
 		hit="file ${path##*/}"

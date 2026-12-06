@@ -63,6 +63,15 @@ holds.
 7. **Sidecars and agents make outbound TLS too:** log shippers such as Vector,
    backup tools, metrics agents. Check which TLS stack each one is built on.
    *(ess-kubernetes)*
+45. **"The server negotiates the hybrid" doesn't mean our clients get it.** An
+    IIS server negotiated `X25519MLKEM768` with `openssl s_client`, while the
+    app's own client stack could only do X25519. **Probe from the real client
+    stack** as well as from OpenSSL. *(antigen-plus, 2026-12-06)*
+46. **Shipped clients that pin server public keys** (desktop and mobile apps,
+    agents). Inventory where the key is set, whether it can be replaced in the
+    field, and the version spread of the installed base. Old clients force the
+    server to keep classical keys and signatures, so treat shipped clients as
+    close to priority tier 1. *(antigen-plus)*
 8. **The third-party upstream doesn't support it yet.** For example,
    `api.stripe.com` offered only X25519 on 2026-12-06. There's nothing to fix
    locally:
@@ -88,6 +97,16 @@ holds.
     - envelope encryption whose key-encryption key is asymmetric.
 
     *(maintenance, 2026-12-06)*
+47. **A key pair used only as a shared secret.** If the private key goes to
+    every party, and only private-key holders ever encrypt to the public key,
+    the asymmetric crypto adds nothing. A symmetric AES-256 key wrap removes
+    the PQC exposure **without any PQC library**, which matters most on
+    runtimes that have none. *(antigen-plus)*
+48. **A data key wrapped with RSA and stored in the database itself.** Every
+    backup is then a harvest-now copy: on managed platforms that includes
+    automated backups, long-term retention (Azure: up to 10 years),
+    geo-replicas and exports. Re-wrapping doesn't fix copies already taken, so
+    move early when the data is long-lived. *(antigen-plus)*
 41. **Plaintext services relying on a VPN or overlay for confidentiality.**
     WireGuard and Tailscale use X25519 key exchange, so anything sent in the
     clear inside the tunnel is exposed to harvest-now-decrypt-later. Prefer TLS
@@ -189,6 +208,14 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     GitHub's push-time verification record), so **sign now** wherever
     tamper-evidence matters, and plan the move to hybrid keys when the
     platforms accept them. *(maintenance)*
+49. **One key used for both signing and encryption** (for example, an RSA key
+    that signs API requests and also wraps data keys). Split the roles before
+    migrating; the PQC replacements are different algorithms (ML-DSA vs
+    ML-KEM). *(antigen-plus)*
+50. **Keys stored without an algorithm identifier**, such as .NET
+    `<RSAKeyValue>` XML in config, settings defaults, database columns or
+    constants in a package. A setting typed as an RSA-only class can't hold
+    anything else. Flag it as an agility finding. *(antigen-plus)*
 44. **SHA-1 in git object IDs.** Low priority. Nothing announced implicates it,
     and quantum attacks barely weaken hashes. Note it; don't chase it.
     *(maintenance)*
@@ -303,6 +330,82 @@ These negotiated ML-KEM on 2026-12-06 *(ess-kubernetes)*:
 Traffic that stays inside the cluster behind a NetworkPolicy (for example to
 MariaDB) is lower priority.
 
+
+## J. Windows, .NET and Azure
+
+*(antigen-plus, 2026-12-06: a .NET Framework 4.7.2 desktop app with SQL
+Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
+
+51. **On Windows, the TLS client is SChannel**, for .NET Framework **and**
+    modern .NET (pwsh on .NET 10 behaved the same). Hybrid groups arrive via
+    Windows updates but are **off by default**; the default client groups are
+    x25519, secp256r1 and secp384r1 (`Get-TlsEccCurve`). .NET Framework has no
+    per-connection groups API, so an app can't turn the hybrid on: it's
+    machine policy, and belongs in guidance for customers' IT. See
+    platforms.md for the sources; the exact enablement steps aren't verified.
+52. **CNG has PQC primitives even where SChannel doesn't use them.**
+    `BCryptEnumAlgorithms` lists ML-KEM and Composite-ML-KEM **only** under
+    operation class `0x80` (key encapsulation); the usual `0x7F` mask hides
+    them. ML-DSA and Composite-ML-DSA appear under signatures.
+53. **.NET Framework 4.x has no PQC types.** The paths are .NET 10
+    (`MLKem`, `MLDsa`, `SlhDsa`; check `IsSupported`), CNG via P/Invoke, or
+    BouncyCastle. For a net4x app, a runtime migration is part of the PQC plan.
+54. **SQL Server and Azure SQL connections:**
+    - `System.Data.SqlClient` defaults to `Encrypt=False`;
+      `Microsoft.Data.SqlClient` 4+ defaults to mandatory.
+    - EF6 up to 6.4 is tied to `System.Data.SqlClient`; EF 6.5 adds a
+      `Microsoft.Data.SqlClient` provider.
+    - TDS 7.x wraps TLS inside PRELOGIN and reportedly can't use TLS 1.3
+      (unverified). Only TDS 8 (`Encrypt=Strict`, direct TLS) can carry a
+      hybrid group.
+    - Check code that "normalizes" connection strings by server type: one app
+      forced `Encrypt` only for `*.database.windows.net`, leaving on-premises
+      traffic in the clear after login.
+    - Components in one app can use different SqlClients with different
+      defaults (EF on one, a backup tool on the other).
+    - No working probe recipe yet: `openssl s_client -alpn tds/8.0` got EOF
+      from Azure SQL.
+55. **CAPI keys and RSA-OAEP with SHA-1.**
+    `RSACryptoServiceProvider.Encrypt(data, true)` is OAEP with SHA-1. CAPI
+    (`CspParameters`) key containers will never get PQC. Check machine-key
+    container ACLs (`CryptoKeySecurity`: one allowed any local user to read
+    the private key) and the exportable / archivable flags.
+56. **jose-jwt and similar .NET JWT libraries:** `JWT.Decode(token, key)`
+    without the algorithm argument trusts the token's `alg` (signing-rules
+    item 30). Also look for a signer's public key carried in the request
+    itself (a custom header the server then verifies against).
+57. **Authenticode:**
+    - inventory **which** files are signed: signing only the MSI leaves the
+      installed EXEs and DLLs unsigned;
+    - record the certificate algorithm and size, the timestamp authority (its
+      RFC 3161 signature is classical too), and the signing hardware (eToken,
+      YubiHSM) and whether it can do ML-DSA;
+    - `Get-AuthenticodeSignature`, `signtool verify /pa /v`.
+58. **Committed `*_TemporaryKey.pfx`** (ClickOnce leftovers), often
+    password-less: `certutil -dump -p "" file.pfx`. Also `.snk` strong-name
+    keys, and whether any project still references them.
+59. **Private NuGet feeds and registries:** are packages signed
+    (`dotnet nuget verify`), are lock files enforced (`RestoreLockedMode`,
+    `packages.lock.json`), and is the transport hybrid? See platforms.md for
+    probed hosts.
+60. **IIS and Azure App Service:** TLS 1.2 is often still accepted beside the
+    1.3 hybrid, and hosts on one domain can differ (the API host was PQ, the
+    www host X25519 only). Probe each hostname.
+61. **Azure, in infrastructure repos:** TDE protector (service-managed AES vs
+    a customer-managed RSA key in Key Vault), Always Encrypted column master
+    keys (RSA-OAEP), Key Vault key types, App Service and Front Door minimum
+    TLS, Entra ID token signing (RS256, vendor-controlled).
+62. **Regulated software** (FDA SaMD, IEC 62304, 21 CFR Part 11): every crypto
+    change is a design change needing a change request and verification;
+    validated installed bases upgrade slowly; PHI retention of decades puts
+    data-at-rest harvest-now risk first.
+63. **Telemetry and crash uploaders** with static shared secrets, sending logs
+    that can contain personal or patient identifiers over classical client
+    TLS.
+64. **Plaintext device links** (lab instruments, ASTM over serial or TCP): out
+    of PQC scope, but record them as "relies on network isolation" (compare
+    item 41).
+
 ---
 
 ## Probing on the wire
@@ -313,6 +416,10 @@ Code and config tell you what *should* be negotiated. Probes tell you what
 **Check the probing client first.** OpenSSL before 3.5 can't offer ML-KEM,
 so it gives a false negative: everything looks classical. *(propercourse)*
 The negotiated group also appears as "Peer Temp Key" in `s_client` output.
+**Git for Windows ships OpenSSL 3.2**, so it gives that false negative; an
+MSYS2 ucrt64 OpenSSL is current. MSYS also rewrites arguments such as
+`-subj /CN=localhost` into Windows paths, so set `MSYS_NO_PATHCONV=1`.
+*(antigen-plus)*
 
 ```bash
 # TLS: needs a client with OpenSSL 3.5+ (check: openssl version)

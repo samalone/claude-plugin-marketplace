@@ -91,6 +91,10 @@ For each finding, record:
 
 ## 4. Triage, in NSA's remediation order
 
+**Raise the priority of** shipped clients that pin keys (checklist 46), and of
+regulated software with long data retention (checklist 62): both change slowly
+and hold data for a long time.
+
 1. **TLS** (action 2): move to 1.3 and enable `X25519MLKEM768`, listing the
    groups explicitly. Remove weak curves and DH groups. Where 1.3 is
    impossible, record why.
