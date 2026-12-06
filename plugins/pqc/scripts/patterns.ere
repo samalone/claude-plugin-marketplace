@@ -2,7 +2,7 @@
 \b(P-?256|P-?384|P-?521|secp256[kr]1|secp384r1|secp521r1|prime256v1)\b
 Diffie-?Hellman|\bDHE?_|\bFFDHE?
 \b(ML-?KEM|MLKEM|ML-?DSA|MLDSA|SLH-?DSA|SLHDSA|Kyber|Dilithium|SPHINCS|FN-?DSA|Falcon-?(512|1024)|HQC|XMSS|XMSSMT)\b
-X25519MLKEM768|X25519Kyber768|mlkem768x25519|sntrup761
+X25519MLKEM768|SecP256r1MLKEM768|SecP384r1MLKEM1024|X25519Kyber768|mlkem768x25519|sntrup761
 -----BEGIN ([A-Z]+ )?(PRIVATE KEY|PUBLIC KEY|CERTIFICATE)
 \b(ssh-rsa|ssh-ed25519|ssh-dss|ecdsa-sha2-[a-z0-9]+|sk-ssh-ed25519)\b
 \b(KexAlgorithms|HostKeyAlgorithms|PubkeyAcceptedAlgorithms|PubkeyAcceptedKeyTypes|HostKey)\b
@@ -19,3 +19,4 @@ cryptography\.hazmat\.primitives\.asymmetric|\bfrom nacl\b|\bimport nacl\b|\bPyN
 \b(jsonwebtoken|node-forge|PyJWT|python-jose|ring::signature|rustls|BoringSSL|OpenSSL)\b
 \b(WebAuthn|webauthn|passkey|ASAuthorizationPlatformPublicKeyCredential|PublicKeyCredential)\b
 \b(gpg|GnuPG|age-keygen|cosign|sigstore|minisign|signify)\b
+\b(IKEv2|strongSwan|libreswan|WireGuard|wg-quick|ipsec\.conf|swanctl)\b

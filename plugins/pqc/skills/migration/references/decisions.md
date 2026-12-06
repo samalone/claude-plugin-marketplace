@@ -46,10 +46,21 @@ For my own projects (none are National Security Systems):
   haven't set a target for my projects.
 - **Hybrid signatures.** Should ML-DSA signatures be paired with a classical
   signature (composite or dual) during the transition, or should ML-DSA stand
-  alone where we control both ends?
+  alone where we control both ends? *Input, 2026-12-06:* the NSA CNSA 2.0 FAQ
+  argues against hybrids in general and against composite certificates in
+  particular. It recommends a parallel PQC chain, with dual credentials during
+  the overlap. NIST IR 8547 allows dual signatures but calls them temporary.
+- **The classical stopgap** where PQC is impossible today. Should it follow
+  NSA's CNSA 1.0 interim choice (P-384 ECDH/ECDSA, RSA-3072+, AES-256,
+  SHA-384), which would mean moving off Ed25519 and X25519? Or should existing
+  Curve25519 use stay until PQC replaces it, since the disclosures name no
+  curve?
+- **Dropping classical fallbacks.** NSA's advisory says that after upgrading,
+  "configure the product to exclusively use the approved cryptography profile."
+  For endpoints where we control every client, should classical-only key
+  exchange be removed once the hybrid works? Public endpoints presumably keep a
+  fallback for old clients.
 - **AES-256 vs AES-128** for new symmetric use. NIST accepts both. CNSA 2.0
   requires AES-256.
-- **The NSA advisory "Immediate Actions to Push Toward Post-Quantum"** hasn't
-  been read yet.
 - **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
   certificates, APNs, OAuth providers): track their roadmaps.

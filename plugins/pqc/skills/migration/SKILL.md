@@ -42,18 +42,27 @@ everything in it.
   8547 (October 2026) keeps them. Replace anything at the 112-bit level
   (3DES, SHA-224) anyway, because NIST disallows those in 2030.
 
-The full source summaries, with quotes and NIST's tables, are in
-[references/sources.md](references/sources.md). My decisions and open questions
-are in [references/decisions.md](references/decisions.md). Library and protocol
-support notes are in [references/platforms.md](references/platforms.md).
+References, loaded as needed:
+
+- [references/sources.md](references/sources.md): every source, dated, with
+  quotes, NIST's tables and a summary of the CNSA 2.0 FAQ.
+- [references/decisions.md](references/decisions.md): my decisions and open
+  questions.
+- [references/nsa-immediate-actions.md](references/nsa-immediate-actions.md):
+  NSA's December 2026 advisory in full. The audit procedure below follows it.
+- [references/vendor-questions.md](references/vendor-questions.md): questions
+  for judging whether a library, provider or platform will be PQC-ready.
+- [references/platforms.md](references/platforms.md): library and protocol
+  support notes.
 
 ## Current policy (summary of decisions.md)
 
 | Use | Default for my projects |
 |---|---|
-| Key exchange (TLS, SSH, HPKE, VPN) | Hybrid **X25519 + ML-KEM-768** (`X25519MLKEM768` in TLS, `mlkem768x25519-sha256` in SSH) |
-| Signatures | **ML-DSA-65**. Whether to also sign classically (hybrid/dual) is still open: see decisions.md |
-| Long-lived roots of trust, firmware, verifiers that can't be updated | Hash-based: **SLH-DSA**, or LMS/XMSS where state can be managed safely. Treat as top priority |
+| Key exchange (TLS, SSH, HPKE, VPN) | Hybrid **X25519 + ML-KEM-768** (`X25519MLKEM768` in TLS, `mlkem768x25519-sha256` in SSH). Needs **TLS 1.3**: hybrid TLS is specified for 1.3 only (RFC 10024) |
+| Signatures, including software and release signing | **ML-DSA-65**. Whether to also sign classically during the transition is still open (see decisions.md). For PKI, NSA's advice is a parallel PQC chain, not composite certificates |
+| Long-lived roots of trust, firmware, verifiers that can't be updated | Hash-based. **LMS or XMSS** (single-tree; LMS SHA-256/192 is NSA's preference) when signing state can live in an HSM. **SLH-DSA** (stateless; NIST-approved, not in CNSA) when it can't. Treat as top priority |
+| A classical stopgap, where PQC is impossible today | Not decided. NSA's interim choice is CNSA 1.0 (P-384, RSA-3072+, AES-256, SHA-384), which excludes Ed25519 and X25519. See decisions.md |
 | Symmetric / hashing | Unchanged. AES-256 vs AES-128 is still open; don't churn existing AES-128 for it |
 
 This is the NIST-default baseline (NIST IR 8547 names ML-KEM-768 the default).
@@ -74,8 +83,13 @@ Taken from NSA (2026-12-02) and NIST IR 8547 §3:
 3. **Encryption at rest under public keys with a long confidentiality life:**
    age/GPG recipients, RSA-OAEP or ECIES key wrapping, sealed backups.
 4. **Signatures and authentication:** code and package signing, JWT/JWS,
-   certificates and internal PKI, SSH user and host keys, WebAuthn. These aren't
-   exposed to harvest-now-decrypt-later, but they need the most coordination.
+   certificates and internal PKI, SSH user and host keys, WebAuthn. NSA calls
+   the threat here "trust now, forge later". There's no harvest window, but
+   these need the most coordination.
+
+Within each tier, do the quick wins with the broadest reach first. Moving a TLS
+endpoint to 1.3 with the hybrid group is usually just a configuration change,
+and NSA puts it right after inventory.
 
 ## When you are about to edit public-key crypto code
 
@@ -101,16 +115,24 @@ you make the edit:
 4. **Check library support; don't recall it.** PQC APIs shipped around and after
    your training cutoff. Read the installed version's docs or headers, or check
    [references/platforms.md](references/platforms.md), before writing calls.
-5. **Never write your own PQC primitives.** Use the platform or a maintained
+5. **Some things that look like fixes aren't:**
+   - larger RSA or ECC keys ("No. RSA and ECC are the main algorithms that need
+     to be replaced", per the NSA FAQ);
+   - switching between classical curves;
+   - quantum key distribution (NSA doesn't recommend it);
+   - home-made "hybrid" constructions.
+6. **Never write your own PQC primitives.** Use the platform or a maintained
    library. Hybrids use the standardized combiners (TLS/SSH codepoints, HPKE),
    not an ad-hoc concatenation.
 
 ## When I ask for an audit
 
-The goal is an inventory and a triage, not a fix. NSA's steps are: inventory,
-assess risk, triage and implement.
+The goal is an inventory and a triage, not a fix. The steps follow NSA's
+*Immediate Actions* advisory
+([nsa-immediate-actions.md](references/nsa-immediate-actions.md)), adjusted for
+my projects: the CNSA 2.0 strengths are replaced by the policy table above.
 
-1. **Inventory.** Run the scanner over the project:
+1. **Inventory** (NSA action 1). Run the scanner over the project:
 
    ```bash
    "${CLAUDE_PLUGIN_ROOT}/scripts/pqc-scan.sh" [dir]
@@ -118,34 +140,55 @@ assess risk, triage and implement.
 
    It prints `file:line:text` for every line that matches the plugin's pattern
    list. It over-matches on purpose, so read the hits rather than counting them.
-   Then look at what grep can't see:
-   - **dependencies:** lockfiles pulling in OpenSSL, BoringSSL,
+   Then cover what grep can't see. NSA's list is TLS, IPsec, SSH,
+   PKI/certificates, code signing, Wi-Fi and identity credentials. For my
+   projects that means:
+   - **dependencies:** lockfiles and base images pulling in OpenSSL, BoringSSL,
      `golang.org/x/crypto`, `cryptography`, `jsonwebtoken`, `node-forge`, etc.,
-     and their versions;
-   - **deployment:** ingress and nginx TLS settings, cert-manager `Certificate`
-     and `Issuer` key algorithms, Kubernetes TLS secrets, sshd/ssh config,
-     WireGuard or VPN peers;
+     with their versions;
+   - **deployment:** ingress, nginx and load-balancer TLS settings,
+     cert-manager `Certificate`/`Issuer` key algorithms, Kubernetes TLS secrets,
+     sshd/ssh config, WireGuard or IPsec peers;
    - **CI and release:** code signing, notarization, package signing, container
      image signing (cosign/sigstore), GPG-signed tags;
-   - **external services** whose crypto you don't control (Let's Encrypt, APNs,
-     OAuth providers, payment processors).
+   - **identity:** OAuth/OIDC token signing, WebAuthn, API keys signed with
+     JWTs;
+   - **third parties** whose crypto we don't control (Let's Encrypt, APNs, OAuth
+     providers, payment processors, SaaS APIs).
 2. **Assess** each finding, and record:
-   - component and location;
+   - component and location, with version or patch level;
    - algorithm;
    - purpose (key exchange, signature, or encryption);
    - lifetime of the data or trust;
+   - whether it is internet-facing or widely depended on;
    - whether we control both ends;
    - whether it can be updated after shipping;
    - the PQC path;
-   - what blocks it (often a dependency or a third party).
-3. **Triage** by the priority order above. Items with a ready path (for example
-   "enable `X25519MLKEM768` in the ingress") go first, even when they're lower
-   priority, because they're cheap.
-4. **Report** as a table grouped by priority, then a short list of what is
+   - what blocks it.
+3. **Triage into NSA's remediation order:**
+   - **TLS** (action 2): move to 1.3 and enable `X25519MLKEM768`. Remove weak
+     curves and DH groups. Where 1.3 is impossible, record why.
+   - **Roots of trust and CAs** (action 3): any CA or root we run; for
+     providers, what they offer.
+   - **Certificates, PKI, code signing** (action 4): reissue and re-sign, note
+     who owns each signing process, and remove old trust anchors once the new
+     chain is everywhere.
+   - **Updates that unlock PQC** (action 5): a library, base image or OS
+     upgrade that turns PQC on. After upgrading, set the PQC profile explicitly
+     rather than trusting defaults, because an explicit `CurvePreferences` or
+     `ssl_ecdh_curve` can silently turn the hybrid off.
+   - **Non-upgradable** (action 6): write a mitigation note covering product,
+     algorithm, criticality and path (replace, wait for vendor, or isolate).
+     Isolate where practical.
+4. **Third parties.** For anything blocked on a vendor, use
+   [vendor-questions.md](references/vendor-questions.md) to say what's known
+   about their roadmap and what to watch. Don't contact vendors without asking
+   me.
+5. **Report** as a table grouped by NSA action, then a short list of what is
    blocked and on whom. In a beads project, offer to file one bead per finding
    group. Don't file them without asking.
-5. **Send what's new to the maintainer session** (see below): anything the
-   references don't cover yet, such as a library's PQC support, a third party's
+6. **Send what's new to the maintainer session** (see below): anything the
+   references don't cover yet, such as a library's PQC support, a vendor's
    roadmap, or a pattern the scanner missed.
 
 ## Keeping this skill current

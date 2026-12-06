@@ -6,6 +6,90 @@ the top, with the date read.
 
 ---
 
+## NSA Post-Quantum Cryptography Resource Hub
+
+- **Read:** 2026-12-06, through Chrome, because nsa.gov and media.defense.gov
+  refuse automated fetches.
+- **URL:** https://www.nsa.gov/Cybersecurity/Post-Quantum-Cryptography-Resource-Hub/
+- **Hub page says:** "NSA requires that all new commercial NSS support
+  quantum-resistant algorithms by 2027, with legacy systems to be phased out by
+  2030." It cites EO 14412 and CNSA 2.0.
+- **Documents listed:**
+
+  | Date | Document | Where it lives here |
+  |---|---|---|
+  | 2026-12-02 | CSA: *Immediate Actions to Push Toward Post-Quantum* | Converted in full: [nsa-immediate-actions.md](nsa-immediate-actions.md) |
+  | 2026-11-04 | CSI: *Post-quantum questions to ask your vendors* and its quick-reference list (authored by ASD's ACSC with CISA and NSA) | Summarized: [vendor-questions.md](vendor-questions.md) |
+  | 2026-10-13 | CSI: *CNSA 2.0 and Quantum Computing FAQ*, v2.2 | Summarized below |
+  | 2023-08-21 | CSI: *Quantum-Readiness: Migration to Post-Quantum Cryptography* (CISA/NSA/NIST) | Not used. It is a 3-page call to build a roadmap, inventory and engage vendors, from before the NIST standards existed. Later documents supersede it. https://media.defense.gov/2023/Aug/21/2003284212/-1/-1/0/CSI-QUANTUM-READINESS.PDF |
+
+- **Articles** (all dated 2026-10-01):
+  - *Quantum Cryptographic Solutions are Limited Compared to Post-Quantum
+    Algorithms*: NSA does not recommend quantum key distribution (QKD) or
+    quantum cryptography for NSS. QKD doesn't authenticate the source, needs
+    special hardware and trusted relays, has a record of real implementation
+    attacks, and is easy to deny service to. PQC is the answer. **If anyone
+    proposes QKD, the answer is no.**
+  - *Post-Quantum Cryptography: Primer*: an explainer covering lattices (ML-KEM,
+    ML-DSA) and hash-based signatures (LMS, suited to long-term hardware roots
+    of trust where state can be managed; XMSS). Nothing new.
+  - *Post-Quantum Cryptography: A Digital Armor*: adds the term **"Trust Now,
+    Forge Later" (TNFL)**, the signature-side counterpart of harvest-now,
+    decrypt-later. Signatures and certificates trusted today can be forged once
+    the algorithms fall.
+
+### CNSA 2.0 and Quantum Computing FAQ, v2.2 (October 2026): summary
+
+https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0__FAQ_v2.2.PDF
+(the URL path still says 2022; the content is the October 2026 update)
+
+Binding only on National Security Systems, but its reasoning carries over:
+
+- **Bigger classical keys don't help.** Asked whether larger RSA or ECC sizes
+  would do: "No. RSA and ECC are the main algorithms that need to be replaced."
+- **NSS dates (CNSSP 15):**
+  - CNSA 2.0 required in all new NSS acquisitions from **2027-01-01**;
+  - equipment that can't support CNSA 2.0 phased out by **2030-12-31**, which is
+    also when NSA expects encryption to be "broadly QR by default";
+  - CNSA 2.0 mandatory, giving full quantum resistance, by **2031-12-31**.
+  - EO 14412 applies to non-NSS federal systems: PQC key establishment by end of
+    2030, and full quantum resistance including signatures by end of 2031.
+- **Rollout:** set every component to *prefer* CNSA 2.0, and later to *accept
+  only* CNSA 2.0 as products mature.
+  - Firmware-update mechanisms "likely cannot be transitioned after purchase":
+    buy them quantum-resistant.
+  - Cryptographic agility means enough memory and CPU for new algorithms, so the
+    move can be a software update.
+- **Signatures:**
+  - LMS and XMSS (SP 800-208) for firmware and software signing, with LMS
+    SHA-256/192 preferred. The multi-tree variants HSS and XMSS^MT are **not**
+    allowed.
+  - Signing and state management belong in hardware (an HSM), and backups must
+    prevent state reuse.
+  - **SLH-DSA is not part of CNSA**, though NIST approves it.
+  - ML-DSA is approved for all signing, and suits software signing that needs
+    more signatures than one LMS/XMSS key allows, or that is distributed.
+  - HashML-DSA (pre-hash) is not allowed. FN-DSA (Falcon) won't be added: it
+    "seems more susceptible to implementation errors."
+- **Hybrids:**
+  - NSA "will not require" hybrids. It warns that they add complexity, interop
+    problems and a second transition later, and that "something marketed as
+    hybrid or composite does not necessarily make it quantum resistant."
+  - It accepts hybrids where protocol constraints force them. Its example is
+    IKEv2, where large ML-KEM-1024 keys don't fit in the unencrypted messages.
+- **PKI:**
+  - Use a **parallel PKI**, not composite certificates. Stand up new
+    PQC-algorithm chains alongside the old, using existing formats, and
+    transition as credentials are reissued.
+  - Some devices will carry two credentials, one from each chain, during the
+    overlap.
+  - NSS "should not use novel mechanisms to support multiple algorithms within a
+    single certificate."
+- **Symmetric:** AES-256 and SHA-384/512 are quantum-resistant. CNSA 2.0's
+  symmetric choices are essentially unchanged from CNSA 1.0.
+- **Pre-shared keys** can mitigate the threat in some protocols, but are
+  complex. NSA says to consult it for long-lived or low-power systems.
+
 ## Anthropic & OpenAI: "Joint statement on recent advances in cryptography"
 
 - **Published:** 2026-12-05. **Read:** 2026-12-06.
@@ -62,8 +146,9 @@ the top, with the date read.
     - track and report quantum-vulnerable systems.
   - Next steps: "Step 1: Inventory your cryptographic dependencies. Step 2:
     Assess risk. Step 3: Triage and implement."
-- **Refers to, not yet read:** the NSA advisory *"Immediate Actions to Push
-  Toward Post-Quantum"*. **Obtaining it is an open item.**
+- **Refers to:** the NSA advisory *"Immediate Actions to Push Toward
+  Post-Quantum"*, now converted in full in
+  [nsa-immediate-actions.md](nsa-immediate-actions.md).
 - **Background (model knowledge, not from this release):** CNSA 2.0 (NSA, 2022)
   specifies ML-KEM-1024, ML-DSA-87, LMS/XMSS for firmware and software signing,
   AES-256, and SHA-384/SHA-512.

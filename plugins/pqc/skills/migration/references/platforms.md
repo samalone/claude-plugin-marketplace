@@ -17,6 +17,23 @@ key exchange, ML-DSA-65 for signatures.
   - Chrome, Firefox, Cloudflare and other major CDNs negotiate it by default.
     [model]
   - Needs TLS 1.3. Anything still on TLS 1.2 has to move to 1.3 first.
+  - **RFC 10024** standardizes it. Title: "Post-Quantum Traditional (PQ/T)
+    Hybrid Key Agreement Mechanisms for TLS 1.3". Proposed Standard, August
+    2026, from draft-ietf-tls-ecdhe-mlkem, applying the RFC 9954 hybrid
+    framework. It defines three groups:
+
+    | Group | Codepoint | IANA "Recommended" | Client / server share (bytes) |
+    |---|---|---|---|
+    | `X25519MLKEM768` | 0x11EC | **Y** | 1216 / 1120 |
+    | `SecP256r1MLKEM768` | 0x11EB | N | 1249 / 1153 |
+    | `SecP384r1MLKEM1024` | 0x11ED | N | 1665 / 1665 |
+
+    It obsoletes the pre-standard `X25519Kyber768Draft00` (0x6399) and
+    `SecP256r1Kyber768Draft00`. Configs still naming those need updating. NSA's
+    December 2026 advisory cites this RFC for hybrid TLS. [verified 2026-12-06,
+    rfc-editor.org/rfc/rfc10024]
+  - For NSS, the CNSA 2.0 TLS 1.3 profile is
+    draft-becker-cnsa2-tls-profile. It isn't binding on my projects.
 - **WebPKI certificates:** public CAs don't issue ML-DSA certificates, so
   server authentication stays classical until the ecosystem moves. This is
   third-party blocked: track it, don't try to work around it. [model; current
