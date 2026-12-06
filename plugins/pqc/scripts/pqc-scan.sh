@@ -1,0 +1,35 @@
+#!/usr/bin/env sh
+#
+# Inventory candidate public-key cryptography in a source tree, for the
+# /pqc:migration audit. Prints file:line:text for every line matching the
+# plugin's pattern list (the same list the PreToolUse gate uses), then lists
+# key and crypto-config files by name.
+#
+# Usage: pqc-scan.sh [dir]   (default: the current directory)
+#
+# It over-matches on purpose: read the hits, don't count them. Dependency
+# directories and build output are skipped.
+
+set -eu
+
+root=${1:-.}
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+patterns="$dir/patterns.ere"
+
+prune='-name .git -o -name node_modules -o -name .build -o -name build -o -name DerivedData -o -name vendor -o -name Pods -o -name Carthage -o -name .venv -o -name venv -o -name dist -o -name target -o -name .beads -o -name __pycache__'
+
+echo "## Lines matching public-key crypto patterns"
+# shellcheck disable=SC2086
+find "$root" \( $prune \) -prune -o -type f -size -2M -print 2>/dev/null |
+	while IFS= read -r f; do
+		grep -IHnEf "$patterns" "$f" 2>/dev/null || true
+	done
+
+echo
+echo "## Key, certificate and SSH config files"
+# shellcheck disable=SC2086
+find "$root" \( $prune \) -prune -o -type f \( \
+	-name '*.pem' -o -name '*.crt' -o -name '*.cer' -o -name '*.key' -o \
+	-name '*.pub' -o -name '*.p12' -o -name '*.pfx' -o -name '*.csr' -o \
+	-name 'sshd_config' -o -name 'ssh_config' -o -name 'authorized_keys' -o \
+	-name 'known_hosts' \) -print 2>/dev/null

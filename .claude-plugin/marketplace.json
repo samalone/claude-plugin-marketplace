@@ -83,6 +83,21 @@
         "end-of-life",
         "mcp"
       ]
+    },
+    {
+      "name": "pqc",
+      "description": "Shared, dated guidance and decisions for migrating off classical public-key cryptography after the December 2026 disclosures of AI-found weaknesses. The /pqc:migration skill runs crypto audits and loads before any public-key crypto edit; a PreToolUse hook blocks the first such edit in a session until the skill is loaded. Safe to enable globally.",
+      "source": "./plugins/pqc",
+      "category": "security",
+      "tags": [
+        "security",
+        "cryptography",
+        "pqc",
+        "post-quantum",
+        "ml-kem",
+        "ml-dsa",
+        "audit"
+      ]
     }
   ]
 }

@@ -1,0 +1,55 @@
+# Decisions
+
+My decisions, newest first. Each has a date, the decision, and why. A decision
+stands until a later entry supersedes it. Mark the old one **Superseded by
+D-n**; don't delete it.
+
+---
+
+## D-2 · 2026-12-06 · One session maintains this skill
+
+The `claude-plugin-marketplace` session is the only editor. Other sessions send
+findings there (SendMessage/SendToProject, or a block I forward), and don't edit
+the plugin.
+
+**Why:** several sessions contribute at once. One editor avoids conflicting
+edits and keeps the guidance consistent. Every change bumps the plugin version,
+because otherwise projects keep serving the cached copy.
+
+## D-1 · 2026-12-06 · Baseline: NIST defaults, hybrid key exchange
+
+For my own projects (none are National Security Systems):
+
+- **Key exchange:** hybrid X25519 + ML-KEM-768, i.e. `X25519MLKEM768` in TLS and
+  `mlkem768x25519-sha256` in SSH.
+- **Signatures:** ML-DSA-65.
+- **Not adopted:** the CNSA 2.0 strengths (ML-KEM-1024, ML-DSA-87).
+
+**Why:**
+- NIST IR 8547 names ML-KEM-768 as the default.
+- The hybrid form has the widest library support and keeps classical security if
+  ML-KEM is ever broken.
+- The disclosures say the new weaknesses don't affect NIST's PQC standards, so
+  the extra size and speed cost of Category 5 isn't justified for these
+  projects.
+
+**Revisit if:**
+- a project serves NSS or a customer that requires CNSA 2.0;
+- any disclosure touches lattice schemes.
+
+---
+
+## Open questions
+
+- **My own migration deadline.** Anthropic and OpenAI are targeting the first
+  half of 2027 for their own systems. NIST's general dates are 2030 and 2035. I
+  haven't set a target for my projects.
+- **Hybrid signatures.** Should ML-DSA signatures be paired with a classical
+  signature (composite or dual) during the transition, or should ML-DSA stand
+  alone where we control both ends?
+- **AES-256 vs AES-128** for new symmetric use. NIST accepts both. CNSA 2.0
+  requires AES-256.
+- **The NSA advisory "Immediate Actions to Push Toward Post-Quantum"** hasn't
+  been read yet.
+- **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
+  certificates, APNs, OAuth providers): track their roadmaps.

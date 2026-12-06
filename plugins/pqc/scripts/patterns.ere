@@ -1,0 +1,21 @@
+\b(RSA|DSA|ECDSA|ECDH|ECDHE|EdDSA|Ed25519|Ed448|X25519|X448|Curve25519|ECIES|MQV)\b
+\b(P-?256|P-?384|P-?521|secp256[kr]1|secp384r1|secp521r1|prime256v1)\b
+Diffie-?Hellman|\bDHE?_|\bFFDHE?
+\b(ML-?KEM|MLKEM|ML-?DSA|MLDSA|SLH-?DSA|SLHDSA|Kyber|Dilithium|SPHINCS|FN-?DSA|Falcon-?(512|1024)|HQC|XMSS|XMSSMT)\b
+X25519MLKEM768|X25519Kyber768|mlkem768x25519|sntrup761
+-----BEGIN ([A-Z]+ )?(PRIVATE KEY|PUBLIC KEY|CERTIFICATE)
+\b(ssh-rsa|ssh-ed25519|ssh-dss|ecdsa-sha2-[a-z0-9]+|sk-ssh-ed25519)\b
+\b(KexAlgorithms|HostKeyAlgorithms|PubkeyAcceptedAlgorithms|PubkeyAcceptedKeyTypes|HostKey)\b
+\b(ssl_ecdh_curve|ssl_ciphers|ssl_certificate|ssl-ciphers|ssl-ecdh-curve|CurvePreferences|tls\.Config|tls\.X25519)\b
+\b(RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512|ES256K)\b
+\b(RSA-OAEP|RSA-PSS|RSASSA|RSA_PKCS1|PKCS1v15|OAEP)\b
+\bCryptoKit\b|\b(P256|P384|P521|Curve25519|SecureEnclave)\.(Signing|KeyAgreement)|\bHPKE\b
+\b(SecKeyCreateRandomKey|SecKeyCreateSignature|SecKeyVerifySignature|SecKeyCreateEncryptedData|SecKeyCopyKeyExchangeResult|kSecAttrKeyTypeRSA|kSecAttrKeyTypeEC[A-Za-z]*)\b
+crypto/(rsa|ecdsa|ed25519|ecdh|dsa|elliptic|mlkem|tls|x509)\b|golang\.org/x/crypto/(ssh|curve25519|ed25519|nacl)
+cryptography\.hazmat\.primitives\.asymmetric|\bfrom nacl\b|\bimport nacl\b|\bPyNaCl\b|\bpycryptodome\b|Crypto\.PublicKey
+\b(generateKeyPair|generateKeyPairSync|createSign|createVerify|createECDH|createDiffieHellman|publicEncrypt|privateDecrypt)\b|subtle\.(generateKey|sign|verify|deriveKey|deriveBits|importKey)
+\b(EVP_PKEY[A-Za-z_]*|RSA_new|EC_KEY[A-Za-z_]*|SSL_CTX_set1_groups[A-Za-z_]*|SSL_CTX_set1_curves[A-Za-z_]*)\b
+\b(crypto_box|crypto_sign|crypto_kx|crypto_scalarmult|tweetnacl|libsodium)\b
+\b(jsonwebtoken|node-forge|PyJWT|python-jose|ring::signature|rustls|BoringSSL|OpenSSL)\b
+\b(WebAuthn|webauthn|passkey|ASAuthorizationPlatformPublicKeyCredential|PublicKeyCredential)\b
+\b(gpg|GnuPG|age-keygen|cosign|sigstore|minisign|signify)\b

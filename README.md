@@ -172,6 +172,21 @@ Cross-project dependency, container-image and end-of-life tracking. [Vigilant](h
 
 It lives in the Vigilant repo rather than here because the skill's instructions must change in the same commit as the MCP tools they describe, and Vigilant carries its own tests and beads database.
 
+### pqc
+
+Shared guidance and decisions for migrating my projects off classical public-key cryptography (RSA, elliptic curves, Diffie-Hellman) to the NIST post-quantum standards. It was written after the December 2026 disclosures, by Anthropic, OpenAI, NSA and CISA, of AI-found weaknesses in that cryptography, which postdate the model's training data.
+
+- **Category:** Security
+- **Source:** embedded — [`plugins/pqc`](plugins/pqc)
+- **Install:** `/plugin install pqc@samalone-plugins`
+
+**Components:**
+- **Skill** `migration` (`/pqc:migration`): what changed, the current policy, the priority order, and procedures for crypto audits and for editing crypto code. Dated source summaries, the decisions log and per-library support notes live in `skills/migration/references/`, and load only when the skill does.
+- **PreToolUse hook** (`pqc-gate.sh`, on Edit/Write): denies the first edit in a session that touches public-key material, with a reason telling the agent to load the skill and retry. The retry and later edits pass. A hook's `additionalContext` would arrive next to the tool result, after the edit, which is too late. Silent on non-crypto edits, so it is safe to enable globally. `PQC_GATE=off` disables it.
+- **Scanner** (`pqc-scan.sh [dir]`): the audit's inventory step, grepping with the same pattern list as the hook.
+
+**Maintenance.** The skill changes as the strategy does. One session, in this repo, is its only editor. Other projects' sessions send it findings instead of editing the plugin. Every change bumps the plugin version, so installed copies pick it up.
+
 ## License
 
 MIT
