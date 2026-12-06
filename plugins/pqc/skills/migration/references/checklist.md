@@ -163,6 +163,13 @@ agility.
     - **Handling** an enum from a library you don't control, which may gain
       cases: treat unknown values as **reject**, never as a silent fall-through
       to some other algorithm's code path.
+      Where the language has a "future cases" catch-all, use it: for example
+      Swift's `@unknown default: reject`, rather than a plain `default`. It
+      still rejects at runtime, and the compiler warns when the library adds a
+      case, so classifying it still gets a human decision. Where the language
+      has nothing like that, use a plain `default` that rejects, plus a test
+      that lists every currently known algorithm explicitly. *(swift-webauthn,
+      confirmed 2026-12-06)*
 22. **No end-to-end ceremony tests.** Unit tests rarely run a real
     registration or assertion. After any crypto library change, the real check
     is a manual sign-in with an **existing** credential and with a **newly
