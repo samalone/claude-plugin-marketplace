@@ -111,20 +111,32 @@ you make the edit:
 
    Tell me that the classical algorithm is a stopgap, and get the blocking
    dependency tracked (see the next section).
-3. **Don't silently migrate existing crypto as a side effect** of an unrelated
+3. **If the code signs or verifies, follow the algorithm-policy rules** in
+   [checklist.md §H](references/checklist.md). In short:
+   - explicit, ordered algorithm lists, never "everything the library knows";
+   - an allowed set checked at **verification** time, never trusting the
+     key's or token's own `alg`;
+   - an empty allowed set rejects everything;
+   - policy settable per account, with privilege decided only by the algorithm
+     a verified signature actually used;
+   - switches that classify algorithms are exhaustive, with no default;
+   - room for ML-DSA sizes;
+   - independent test vectors for each algorithm;
+   - finish with mutation tests and a security review.
+4. **Don't silently migrate existing crypto as a side effect** of an unrelated
    task. Changing an algorithm breaks interop and stored data. Say what you
    found and, in a beads project, file a bead for it (`discovered-from` the
    current one). Migrate in place only if that is the task.
-4. **Check library support; don't recall it.** PQC APIs shipped around and after
+5. **Check library support; don't recall it.** PQC APIs shipped around and after
    your training cutoff. Read the installed version's docs or headers, or check
    [references/platforms.md](references/platforms.md), before writing calls.
-5. **Some things that look like fixes aren't:**
+6. **Some things that look like fixes aren't:**
    - larger RSA or ECC keys ("No. RSA and ECC are the main algorithms that need
      to be replaced", per the NSA FAQ);
    - switching between classical curves;
    - quantum key distribution (NSA doesn't recommend it);
    - home-made "hybrid" constructions.
-6. **Never write your own PQC primitives.** Use the platform or a maintained
+7. **Never write your own PQC primitives.** Use the platform or a maintained
    library. Hybrids use the standardized combiners (TLS/SSH codepoints, HPKE),
    not an ad-hoc concatenation.
 
@@ -165,8 +177,11 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
      providers, payment processors, SaaS APIs).
    Then work through [checklist.md](references/checklist.md): inbound TLS,
    outbound TLS, backups, Kubernetes credentials, SSH keys, passkeys/WebAuthn,
-   how crypto libraries are pinned, and its list of things already known to be
-   fine.
+   how crypto libraries are pinned, the algorithm policy of code that signs or
+   verifies, and its list of things already known to be fine. For each use,
+   note whether it is **signing** (fails all at once when the algorithm
+   breaks: "trust now, forge later") or **key exchange** (exposed to harvest
+   now, decrypt later).
 2. **Probe on the wire.** Config says what *should* happen; a probe shows what
    does. Use `openssl s_client -groups X25519MLKEM768:X25519` (OpenSSL 3.5+)
    against every public hostname **and** every third-party API the app calls,

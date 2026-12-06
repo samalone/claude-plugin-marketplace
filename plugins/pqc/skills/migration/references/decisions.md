@@ -63,6 +63,8 @@ For my own projects (none are National Security Systems):
   argues against hybrids in general and against composite certificates in
   particular. It recommends a parallel PQC chain, with dual credentials during
   the overlap. NIST IR 8547 allows dual signatures but calls them temporary.
+  swift-webauthn (2026-12-06) suggests deferring hybrid signatures unless
+  producers already emit them, because the identifiers are still settling.
 - **The classical stopgap** where PQC is impossible today. Should it follow
   NSA's CNSA 1.0 interim choice (P-384 ECDH/ECDSA, RSA-3072+, AES-256,
   SHA-384), which would mean moving off Ed25519 and X25519? Or should existing

@@ -129,7 +129,8 @@ agility.
     server that advertises its WebAuthn library's defaults in
     `pubKeyCredParams` inherits whatever is in them; registrar's included
     **RS1** (RSA with SHA-1, COSE −65535). Set the list explicitly.
-17. **Inventory stored credentials before dropping an algorithm.**
+17. **Inventory stored credentials before dropping an algorithm.** *(registrar;
+    seen again in swift-webauthn, which applies it to stored tokens too)*
     - The algorithm usually isn't a column. It sits inside the stored COSE
       public key, at CBOR map label 3.
     - Decode a key prefix to audit it. For example `pQECAyYg…` decodes to
@@ -138,12 +139,15 @@ agility.
     - Gotcha: keys are often stored as **unpadded base64url**, which SQL
       `FROM_BASE64` returns as NULL. Decode in code, or pad and translate
       first.
-18. **Nothing records which algorithm was used.** Without a per-credential or
+18. **Nothing records which algorithm was used.** *(seen again in
+    swift-webauthn: results must expose the algorithm, so apps can record "PQ
+    session", require step-up and show users which keys are PQ)* Without a per-credential or
     per-session record, the app can't enforce a policy such as "admins must
     use a quantum-resistant algorithm." When you add one, take the algorithm
     from **signature verification**. Don't use credential metadata the client
     declared; under `none` attestation it is unverified.
-19. **No algorithm agility.**
+19. **No algorithm agility.** *(seen again in swift-webauthn: policy must be
+    settable per call or per account, so admins move first)*
     - Can the app restrict allowed algorithms per ceremony or per role?
     - Can its library take ML-DSA once authenticators support it?
     - Usually the library has to change first. Track that wait in Vigilant and
@@ -151,9 +155,14 @@ agility.
 20. **Client code that edits the algorithm list.** Look in browser or app code
     that builds WebAuthn requests for hard-coded, filtered or reordered lists.
     Passing the server's list through untouched is the good case.
-21. **Exhaustive switches over algorithm enums.** These can break, or silently
-    mishandle new values, when a library adds PQC identifiers. Give them a safe
-    default branch.
+21. **Switches over algorithm enums.** *(registrar; swift-webauthn)* Two
+    rules, depending on what the switch does:
+    - **Classifying** (is this algorithm quantum-resistant? deprecated?): make
+      the switch exhaustive with **no default branch**, so a new algorithm
+      fails the build until someone decides how to classify it.
+    - **Handling** an enum from a library you don't control, which may gain
+      cases: treat unknown values as **reject**, never as a silent fall-through
+      to some other algorithm's code path.
 22. **No end-to-end ceremony tests.** Unit tests rarely run a real
     registration or assertion. After any crypto library change, the real check
     is a manual sign-in with an **existing** credential and with a **newly
@@ -163,6 +172,16 @@ agility.
 23. **Check the RP ID and origin before calling a failure a crypto
     regression.** Passkeys are bound to their RP ID, so a test from the wrong
     hostname fails in a way that looks like breakage.
+
+39. **Signers have to move first.** *(swift-webauthn)* A verifier can't go PQ
+    until its producers do: authenticators and passkey providers, IdPs,
+    clients. Plan for:
+    - several credentials per user;
+    - re-enrollment flows;
+    - account recovery, which becomes the real security boundary the day a
+      classical algorithm is switched off.
+
+    Don't enforce PQ-only before producers support it, or users get locked out.
 
 ## G. Crypto libraries in the supply chain
 
@@ -176,9 +195,82 @@ agility.
 25. **Transitive consumers.** Projects that get a crypto library through an
     intermediate package (an auth middleware, say) need that package updated
     too. Find every consumer, not just the direct dependents. Vigilant's
-    `find_dependents` helps across projects. *(registrar)*
+    `find_dependents` helps across projects. *(registrar; seen again in
+    swift-webauthn)*
+26. **A renamed or redirected repository referenced by both URLs.** Package
+    managers treat the two as different packages exporting the same module.
+    Settle on one URL everywhere. *(swift-webauthn)*
+27. **A crypto library upgrade drags in toolchain bumps:** language-version
+    minimums, Docker base images, OS deployment targets. Make them in the same
+    change. *(swift-webauthn)*
 
-## H. Already fine: exclude these from the work list
+## H. Code that signs or verifies: algorithm policy
+
+*(swift-webauthn, 2026-12-06)* These come from moving a WebAuthn library to PQ
+readiness, but they apply to any code that verifies signatures: JWT and
+session tokens, API request signing, webhooks, attestation chains, license
+keys, update manifests. SKILL.md's editing procedure points here.
+
+28. **Deprecated classical algorithms still enabled, PQC aside:** SHA-1
+    signatures (COSE RS1, JWT `RS1`), MD5, RSA below 2048 bits. They hide in
+    default lists. Remove them now.
+29. **Default lists built from "everything the library knows"** (`allCases`, a
+    registry dump). Every new algorithm, and every weak one, is then advertised
+    and accepted automatically. Use **explicit, ordered lists**, and pin the
+    default in a test so changing it has to be deliberate.
+30. **No algorithm policy at verification time.** The verifier accepts
+    whatever algorithm the stored key or token declares: JWT-style "trust the
+    `alg` header", or "restrict at registration only". That leaves no kill
+    switch for algorithms already in use. Check every verification against an
+    **explicit allowed set**.
+31. **Policy only global.** Privileged accounts must be able to move to
+    stricter rules first. Base privilege decisions on the account, or on the
+    algorithm a verified signature actually used. **Never** base them on which
+    login path or page was used, or on values the client merely declared.
+32. **Empty-list semantics.**
+    - An empty allowed set must mean **reject everything**, not "no
+      restriction". Test it.
+    - An empty *negotiation* list can make the other side fall back to its own
+      defaults, which fails open. For example, an empty WebAuthn
+      `pubKeyCredParams` makes clients substitute ES256 and RS256.
+    - Don't ship a "PQ-only" list until the library actually implements those
+      algorithms.
+33. **Named policy sets defined by moving targets** ("recommended",
+    "default"). A set that shrinks on upgrade locks users out; one that grows
+    silently widens what is accepted.
+    - Define sets by stable properties ("quantum-resistant", "deprecated"), and
+      treat any change to a set as a breaking change.
+    - An algorithm stays in a "quantum-resistant" set even after it is
+      deprecated, so the useful policy is **quantum-resistant minus
+      deprecated**.
+34. **Size assumptions.** An ML-DSA-65 public key is 1,952 bytes and a
+    signature 3,309 bytes, against 64 bytes for a raw P-256 key and signature.
+    Check:
+    - fixed-size database columns;
+    - request body limits;
+    - cookie, header and token size limits;
+    - QR codes and URLs that embed keys or signatures.
+35. **Wrong-digest verification.** Convenience APIs that hash internally with a
+    fixed digest (for example an RSA verify overload that always uses SHA-256)
+    silently mismatch the declared algorithm (RS384/512, PS384/512, RS1).
+    Fixtures signed through the same convenience API hide the bug, so test each
+    algorithm against **independent test vectors**.
+36. **API compatibility.**
+    - Adding error cases or policy parameters gets flagged by API-breakage
+      tools even when it is safe (non-exhaustive enums, defaulted parameters).
+    - Changing a default to refuse weak algorithms is a deliberate behaviour
+      break: document it in release notes.
+37. **Hybrid or composite signatures.** NIST allows dual signatures as long as
+    one component is approved, but the identifiers are still settling. Defer
+    unless producers already emit them. This is input to the open question in
+    decisions.md.
+38. **Process for changes to verification code:**
+    - mutation-test each new check (remove it and confirm a test fails);
+    - run a security review on any branch that touches verification;
+    - finish with real end-to-end ceremonies using an existing credential and a
+      newly registered one.
+
+## I. Already fine: exclude these from the work list
 
 These negotiated ML-KEM on 2026-12-06 *(ess-kubernetes)*:
 

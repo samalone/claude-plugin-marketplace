@@ -52,6 +52,7 @@ key exchange, ML-DSA-65 for signatures.
 | OpenSSL | 3.5+ (April 2025): ML-KEM, with `X25519MLKEM768` in the default TLS groups [model] | 3.5+, along with SLH-DSA [model] | Check what the distro or base image ships. Debian/Ubuntu LTS may be older. |
 | BoringSSL / AWS-LC | `X25519MLKEM768` [model] | AWS-LC has ML-DSA [model] | |
 | Go | 1.24+: `crypto/mlkem`, with `X25519MLKEM768` on by default in `crypto/tls` [model] | Not in the standard library as of model knowledge [unknown since] | Setting `tls.Config.CurvePreferences` explicitly can turn the hybrid off: check for it. |
+| swift-crypto (Apple's cross-platform CryptoKit) | [unknown] | ML-DSA-65 and ML-DSA-87, **but not ML-DSA-44** [verified 2026-12-06, swift-webauthn] | Check the parameter set you need actually exists before designing around it. |
 | Apple (CryptoKit, Network.framework, URLSession) | iOS/macOS 26: `MLKEM768`/`MLKEM1024`, X-Wing HPKE, and hybrid TLS in URLSession/Network.framework [model] | `MLDSA65`/`MLDSA87` in CryptoKit, OS 26+ [model] | The deployment target decides availability. Older OS versions need a fallback path. |
 | Java | JDK 24: ML-KEM (JEP 496) and ML-DSA (JEP 497) [model] | yes [model] | |
 | rustls | supports `X25519MLKEM768` [model] | [unknown] | |
@@ -62,7 +63,7 @@ key exchange, ML-DSA-65 for signatures.
 | Swift on Linux | URLSession uses libcurl and the system OpenSSL. Ubuntu 24.04 ships OpenSSL 3.0.13, so no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Apple platforms are different; see the Apple row. |
 | Go tools from distro packages | Built with Go before 1.24, they offer only the pre-standard Kyber draft and fall back to X25519 (for example apt's `rclone`) [verified 2026-12-06, ess-kubernetes] | n/a | Use upstream releases. |
 | nginx / ingress-nginx | `ssl_ecdh_curve X25519MLKEM768:X25519;` when built against OpenSSL 3.5+; the ingress-nginx ConfigMap key is `ssl-ecdh-curve` [model] | n/a | Check the controller image's OpenSSL version. |
-| Browsers / WebAuthn | n/a | Passkeys are classical (ES256 −7, EdDSA −8, RS256 −257), with no PQC passkeys [model]. COSE identifiers for ML-DSA have been assigned (ML-DSA-44/65/87 = −48/−49/−50) [model: check the IANA COSE registry] | Platform blocked. Some server libraries' defaults still include RS1 (−65535) [verified 2026-12-06, registrar]. See checklist.md §F. |
+| Browsers / WebAuthn | n/a | Passkeys are classical (ES256 −7, EdDSA −8, RS256 −257), with no PQC passkeys [model]. COSE ML-DSA is **RFC 9964**: key type AKP = 7, and alg −48/−49/−50 for ML-DSA-44/65/87 [verified 2026-12-06, swift-webauthn, against the IANA registries] | Platform blocked. Some server libraries' defaults still include RS1 (−65535) [verified 2026-12-06, registrar]. See checklist.md §F. |
 
 ## Third parties, probed
 

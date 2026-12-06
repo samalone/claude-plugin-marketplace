@@ -22,3 +22,4 @@ cryptography\.hazmat\.primitives\.asymmetric|\bfrom nacl\b|\bimport nacl\b|\bPyN
 \b(IKEv2|strongSwan|libreswan|WireGuard|wg-quick|ipsec\.conf|swanctl)\b
 \b(ecdhCurves|ecdh_curves|ecdh-curves|ClientTrafficPolicy|tls_groups|SSLOpenSSLConfCmd)\b
 \b(pubKeyCredParams|COSEAlgorithmIdentifier|COSEAlgorithm|PublicKeyCredentialParameters|attestationObject|authenticatorData)\b
+\b(jwt\.verify|jwtVerify|JWTVerifier|JWSAlgorithm|SignatureAlgorithm|verifySignature)\b
