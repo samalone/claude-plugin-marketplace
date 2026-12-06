@@ -126,8 +126,8 @@ For my own projects (none are National Security Systems):
 ## Open questions
 
 - **NIST's revised timeline.** Reportedly announced on 2026-12-03 but not yet
-  published. Suggested Duet monitor: NIST CSRC (IR 8547 / SP 800-131A pages)
-  for the revised deprecation dates. When it lands, revisit D-6.
+  published. **Already monitored in Claude Duet** (as of 2026-12-06), so don't
+  request another monitor. When it lands, revisit D-6.
 - **When the weak family is named:** revisit D-1, D-4 and D-7, and re-triage
   audits by their RSA/EC tags.
 - **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
