@@ -50,6 +50,8 @@ References, loaded as needed:
   questions.
 - [references/nsa-immediate-actions.md](references/nsa-immediate-actions.md):
   NSA's December 2026 advisory in full. The audit procedure below follows it.
+- [references/checklist.md](references/checklist.md): things real audits of my
+  projects have found, with probe commands. Work through it in every audit.
 - [references/vendor-questions.md](references/vendor-questions.md): questions
   for judging whether a library, provider or platform will be PQC-ready.
 - [references/platforms.md](references/platforms.md): library and protocol
@@ -161,7 +163,15 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
      versions only, so you have to compare them against PQC support yourself;
    - **third parties** whose crypto we don't control (Let's Encrypt, APNs, OAuth
      providers, payment processors, SaaS APIs).
-2. **Assess** each finding, and record:
+   Then work through [checklist.md](references/checklist.md): inbound TLS,
+   outbound TLS, backups, Kubernetes credentials, SSH keys, and its list of
+   things already known to be fine.
+2. **Probe on the wire.** Config says what *should* happen; a probe shows what
+   does. Use `openssl s_client -groups X25519MLKEM768:X25519` (OpenSSL 3.5+)
+   against every public hostname **and** every third-party API the app calls,
+   and `ssh -vv` for SSH. The exact commands are at the end of checklist.md.
+   Record the negotiated group and the date.
+3. **Assess** each finding, and record:
    - component and location, with version or patch level;
    - algorithm;
    - purpose (key exchange, signature, or encryption);
@@ -171,7 +181,7 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
    - whether it can be updated after shipping;
    - the PQC path;
    - what blocks it.
-3. **Triage into NSA's remediation order:**
+4. **Triage into NSA's remediation order:**
    - **TLS** (action 2): move to 1.3 and enable `X25519MLKEM768`. Remove weak
      curves and DH groups. Where 1.3 is impossible, record why.
    - **Roots of trust and CAs** (action 3): any CA or root we run; for
@@ -186,16 +196,17 @@ my projects: the CNSA 2.0 strengths are replaced by the policy table above.
    - **Non-upgradable** (action 6): write a mitigation note covering product,
      algorithm, criticality and path (replace, wait for vendor, or isolate).
      Isolate where practical.
-4. **Anything blocked:** get it tracked, following [Tracking what you can't
+5. **Anything blocked:** get it tracked, following [Tracking what you can't
    update yet](#tracking-what-you-cant-update-yet). Use
    [vendor-questions.md](references/vendor-questions.md) to say what's known
    about a vendor's roadmap. Don't contact vendors without asking me.
-5. **Report** as a table grouped by NSA action, then a short list of what is
+6. **Report** as a table grouped by NSA action, then a short list of what is
    blocked and on whom. In a beads project, offer to file one bead per finding
    group. Don't file them without asking.
-6. **Send what's new to the maintainer session** (see below): anything the
+7. **Send what's new to the maintainer session** (see below): anything the
    references don't cover yet, such as a library's PQC support, a vendor's
-   roadmap, or a pattern the scanner missed.
+   roadmap, a pattern the scanner missed, or a **new kind of finding** for
+   checklist.md, generalized and with the project named.
 
 ## Tracking what you can't update yet
 

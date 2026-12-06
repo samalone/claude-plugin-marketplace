@@ -57,5 +57,21 @@ key exchange, ML-DSA-65 for signatures.
 | rustls | supports `X25519MLKEM768` [model] | [unknown] | |
 | Python `cryptography` | [unknown] | [unknown] | |
 | Node.js | [unknown] (depends on its bundled OpenSSL version) | [unknown] | |
+| Envoy / Envoy Gateway | Capable, but **doesn't offer the hybrid unless it is listed**: it picked X25519 over a client's `X25519MLKEM768`. Fix: `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519, P-256]` [verified 2026-12-06, ess-kubernetes] | n/a | |
+| PHP (official images) | Images built on OpenSSL 3.0 have no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Needs a base image with OpenSSL 3.5+. |
+| Swift on Linux | URLSession uses libcurl and the system OpenSSL. Ubuntu 24.04 ships OpenSSL 3.0.13, so no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Apple platforms are different; see the Apple row. |
+| Go tools from distro packages | Built with Go before 1.24, they offer only the pre-standard Kyber draft and fall back to X25519 (for example apt's `rclone`) [verified 2026-12-06, ess-kubernetes] | n/a | Use upstream releases. |
 | nginx / ingress-nginx | `ssl_ecdh_curve X25519MLKEM768:X25519;` when built against OpenSSL 3.5+; the ingress-nginx ConfigMap key is `ssl-ecdh-curve` [model] | n/a | Check the controller image's OpenSSL version. |
 | Browsers / WebAuthn | n/a | Passkeys are classical (ES256/EdDSA), with no PQC passkeys [model] | Platform blocked. |
+
+## Third parties, probed
+
+The negotiated group as of the date given. Re-probe before relying on an entry.
+
+| Endpoint | Result | Source |
+|---|---|---|
+| LKE API server | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
+| Linode Object Storage | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
+| GitHub SSH | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
+| Gmail SMTP | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
+| api.stripe.com | X25519 only, no PQ | 2026-12-06, ess-kubernetes |

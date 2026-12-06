@@ -67,12 +67,18 @@ For my own projects (none are National Security Systems):
   NSA's CNSA 1.0 interim choice (P-384 ECDH/ECDSA, RSA-3072+, AES-256,
   SHA-384), which would mean moving off Ed25519 and X25519? Or should existing
   Curve25519 use stay until PQC replaces it, since the disclosures name no
-  curve?
+  curve? *Input, 2026-12-06 (ess-kubernetes):* don't switch RSA to ECDSA, or
+  change the fallback group, on speculation. Short-lived ACME certificates make
+  a later switch quick. Revisit the certificate key type, the edge's fallback
+  group (X25519 vs P-256), SSH host and user keys, and DKIM keys once the
+  affected algorithms are disclosed.
 - **Dropping classical fallbacks.** NSA's advisory says that after upgrading,
   "configure the product to exclusively use the approved cryptography profile."
   For endpoints where we control every client, should classical-only key
   exchange be removed once the hybrid works? Public endpoints presumably keep a
-  fallback for old clients.
+  fallback for old clients. The same goes for requiring TLS 1.3. ess-kubernetes
+  suggests logging the TLS version and group first, to see how many clients
+  would be affected.
 - **AES-256 vs AES-128** for new symmetric use. NIST accepts both. CNSA 2.0
   requires AES-256.
 - **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
