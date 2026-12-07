@@ -124,6 +124,14 @@ holds.
    so they fall back to X25519. Distro-packaged Go tools (for example apt's
    `rclone`) are the usual culprits. Install current upstream releases instead.
    *(ess-kubernetes)*
+   - **Attribute the Go version per binary**, never per image. One image can
+     hold several Go binaries built with different toolchains, and scanners
+     misattribute them. In ess-backup, a scanner reported Go 1.26, which came
+     from kubectl, while the TLS client that mattered (apt rclone 1.60.1) was
+     built with go1.23.2. In ess-prune, trivy listed no Go stdlib at all.
+     Check each TLS client with `go version -m <path>` or `<binary> version`.
+     Debian 13 and Ubuntu 24.04 both ship rclone 1.60.1. *(ess-kubernetes,
+     2026-12-07)*
 7. **Sidecars and agents make outbound TLS too:** log shippers such as Vector,
    backup tools, metrics agents. Check which TLS stack each one is built on.
    *(ess-kubernetes)*
@@ -524,3 +532,24 @@ ssh -vv -o BatchMode=yes HOST true 2>&1 | grep -i 'kex: algorithm'
 
 Probe inbound (every public hostname) **and** outbound (every third-party API
 the app calls), and record the date: the results change as providers upgrade.
+
+**Test the clients inside an image against a hybrid-only local server.** This
+checks the real binary and its configuration, including any group pinning,
+without credentials or a vendor endpoint. *(ess-kubernetes, 2026-12-07)*
+
+```bash
+# on the host (OpenSSL 3.5+), with any throwaway cert/key
+openssl s_server -accept 8443 -cert c.pem -key k.pem -groups X25519MLKEM768 -www
+# control, from the host
+openssl s_client -connect localhost:8443 -groups X25519MLKEM768 </dev/null
+# from the image, with each TLS client it actually uses
+docker run --rm IMAGE curl -sk https://host.docker.internal:8443/ >/dev/null && echo hybrid
+docker run --rm IMAGE rclone lsd --no-check-certificate --http-url https://host.docker.internal:8443/ :http:
+#   a completed handshake proves hybrid support; "handshake failure"
+#   (server log: "no suitable key share") proves it's absent
+```
+
+On Linux without Docker Desktop, add `--add-host=host.docker.internal:host-gateway`.
+For example, in ess-backup 0.3.5 rclone (go1.23.2) fails while curl (OpenSSL
+3.5.9) passes; in ess-prune 0.2.3 both fail. On Windows, `schannel-probe.ps1`
+applies the same method to SChannel.
