@@ -151,6 +151,13 @@ For my own projects (none are National Security Systems):
 **Revisit if:**
 - a project serves NSS or a customer that requires CNSA 2.0;
 - any disclosure touches lattice schemes.
+  - *Checked 2026-12-07:* Anthropic's lattice papers (2026-11-30) give
+    asymptotic quantum (and one classical) results on Module-LWE and
+    Module-SIS. They are stated to be impractical at ML-KEM and ML-DSA
+    parameters. D-1 holds. The papers strengthen the case for hybrid key
+    exchange, for standard hybrid signatures where they exist (D-7), and for
+    hash-based signatures on roots of trust. Re-check if a follow-up
+    reports concrete costs near deployed parameters.
 
 ---
 

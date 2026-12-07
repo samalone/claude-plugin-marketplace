@@ -36,6 +36,12 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
 
 ## What changed
 
+- **2026-11-30:** Anthropic published four AI-found papers on the
+  **lattice** problems under ML-KEM and ML-DSA, mostly quantum algorithms. Per
+  the README and Cloudflare, they are asymptotic ("galactic") results, **not
+  practical** against ML-KEM or ML-DSA parameters. They don't name the
+  classical weakness, but they are one reason hybrids still matter
+  (sources.md).
 - **2026-12-02:** ONCD, NSA and CISA announced that frontier AI companies had
   disclosed "discoveries that impact the security of some cryptography
   currently in use". NSA told National Security Systems to "immediately

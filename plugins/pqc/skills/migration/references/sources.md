@@ -6,6 +6,52 @@ the top, with the date read.
 
 ---
 
+## Cloudflare: *Post-quantum cryptography is still safe* (2026-12-01, revised 2026-12-03) and *Cloudflare will be fully post-quantum in 2027* (2026-12-03)
+
+- **Read:** 2026-12-07, at https://blog.cloudflare.com/pq-is-still-safe and
+  https://blog.cloudflare.com/project-quantum-leap/ (the user pointed us to the first).
+- **"Still safe" says:**
+  - Anthropic's papers (below) target Module-LWE and Module-SIS with quantum
+    algorithms. Cloudflare calls them "galactic": only asymptotic, and
+    needing billions of logical qubits.
+  - Cloudflare cites the papers' estimate of more than 2^1000 operations
+    against ML-DSA. That figure is not in the repository README, so it is
+    **unverified**.
+  - The results show no fundamental flaw in ML-KEM or ML-DSA, because the
+    standards carry security margins.
+  - The post says nothing about which classical algorithm is weakened.
+  - Its 2026-12-03 revision only adds that the target date moved up and that
+    the results stand.
+- **"Fully PQ in 2027" says (plans):**
+  - PQ key exchange to visitors has been on since 2022, and 73% of human
+    traffic now uses it.
+  - Merkle Tree Certificates and a PQ CA in Q1 2027, for proxied hostnames.
+  - PQ JWT, plus PQ-authenticated TLS and SSH, in Q2 2027.
+  - Everything PQ in 2027 (previously 2029), with critical vendors required
+    to follow.
+  - Origins: PQ encryption today, PQ authentication with a private CA, and
+    Cloudflare Tunnel for origins that aren't ready.
+  - The post doesn't mention P-256 or Cloudflare's ECC issuing CAs.
+
+## Anthropic: lattice papers, formal-math/lattices (2026-11-30)
+
+- **Read:** 2026-12-07. https://github.com/anthropics/formal-math/tree/main/lattices
+  (the date comes from Cloudflare; the page shows none).
+- **Contents:**
+  - Four papers found by an internal research Claude model, with a Lean 4
+    formalization.
+  - Papers 1–3 are quantum results. The main one solves search Module-LWE
+    in quasi-polynomial time for every fixed rank, with a very large
+    exponent. The others are quantum reductions among SIS, SIVP, LWE and
+    GapSVP.
+  - Paper 4 is a classical public-key encryption result.
+- **States:** the results are asymptotic, and the algorithms are not practical
+  for ML-KEM or ML-DSA parameters. It says nothing about elliptic curves or
+  RSA.
+- **Unclear:** whether these papers are part of the "discoveries" behind the
+  2026-12-02 government statement. They aren't the classical weakness, which
+  is still unnamed.
+
 ## Chrome: *Keeping HTTPS Connections Safe in Chrome* (2026-12-03)
 
 - **Read:** 2026-12-07. https://blog.google/security/keeping-https-connections-safe-in-chrome/
