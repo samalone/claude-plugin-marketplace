@@ -170,6 +170,10 @@ For my own projects (none are National Security Systems):
   audits by their RSA/EC tags.
   Partial signal so far: browsers single out P-256 (D-9); nothing official
   on other curves or RSA.
+- **EO 14412 follow-ups:** the FAR rules for contractors (proposed rule due
+  2026-12-19 and 2027-03-19) and CISA's CBOM minimum elements (due
+  2027-03-19). They matter if a project sells to the government or is asked
+  for a CBOM. There's no monitor yet: ask me before requesting one.
 - **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
   certificates, APNs, OAuth providers, cluster providers): track their roadmaps
   (D-3).

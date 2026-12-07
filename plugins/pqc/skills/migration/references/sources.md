@@ -33,6 +33,46 @@ the top, with the date read.
     Cloudflare Tunnel for origins that aren't ready.
   - The post doesn't mention P-256 or Cloudflare's ECC issuing CAs.
 
+## Executive Order 14412: *Securing the Nation Against Advanced Cryptographic Attacks*
+
+- **Signed** 2026-06-22; **published** 2026-06-25, 91 FR 38483.
+- **Read** 2026-12-07 from govinfo:
+  https://www.govinfo.gov/content/pkg/FR-2026-06-25/html/2026-12909.htm
+  (federalregister.gov turns automated readers away).
+- **Says.** Periods run from signing; the dates are our arithmetic.
+  - **Agencies, non-NSS:**
+    - each agency names a PQC migration lead (30 days);
+    - OMB guidance (90 days, by 2026-09-20) has agencies review their
+      high-value-asset and high-impact inventories;
+    - those systems use PQC for key establishment by **2030-12-31** and for
+      signatures by **2031-12-31**, under a transition plan sent to OMB.
+    - NIST runs a PQC pilot on its own systems, to finish by 2027-12-31.
+  - **NSS:** excluded from those deadlines. NSA reports their status to the
+    President, from 2026-12-19 and then yearly.
+  - **Contractors**, through future FAR rules:
+    - a proposed rule by **2026-12-19** requiring "covered contractors" to
+      comply with NIST FIPS, including the PQC FIPS, by **2030-12-31**;
+    - a proposed rule by **2027-03-19** requiring contractors'
+      vulnerability-disclosure programs to cover cryptographic weaknesses,
+      including missing encryption and algorithms that aren't FIPS-approved.
+  - **CISA and NIST** publish minimum elements for a **cryptographic bill of
+    materials (CBOM)** by **2027-03-19**.
+  - **CMVP:** NIST speeds up FIPS 140-3 module validation (by 2026-12-19).
+  - **Critical infrastructure:** sector agencies assist; nothing is mandated.
+- **Doesn't say:**
+  - anything about AI;
+  - which classical algorithms are at risk;
+  - hybrid versus pure PQC;
+  - TLS 1.3, CNSA 2.0 or IR 8547. FIPS 203 and 186-5 appear only in
+    definitions.
+  - It revokes nothing.
+- **Effect here:**
+  - Our D-6 dates (2027) are already well ahead of its 2030/2031 dates.
+  - It matters for projects that sell to the federal government (the FAR
+    rules) or that will be asked for a CBOM (the CISA format).
+  - The TLS 1.3-by-2030 date in the IR 8547 entry comes from OMB M-26-15,
+    not from the EO.
+
 ## Anthropic: lattice papers, formal-math/lattices (2026-11-30)
 
 - **Read:** 2026-12-07. https://github.com/anthropics/formal-math/tree/main/lattices
@@ -164,8 +204,9 @@ Binding only on National Security Systems, but its reasoning carries over:
   - equipment that can't support CNSA 2.0 phased out by **2030-12-31**, which is
     also when NSA expects encryption to be "broadly QR by default";
   - CNSA 2.0 mandatory, giving full quantum resistance, by **2031-12-31**.
-  - EO 14412 applies to non-NSS federal systems: PQC key establishment by end of
-    2030, and full quantum resistance including signatures by end of 2031.
+  - EO 14412 applies to non-NSS federal **high-value assets and high-impact
+    systems**: PQC key establishment by end of 2030, and signatures by end of
+    2031 (see the EO 14412 entry).
 - **Rollout:** set every component to *prefer* CNSA 2.0, and later to *accept
   only* CNSA 2.0 as products mature.
   - Firmware-update mechanisms "likely cannot be transitioned after purchase":

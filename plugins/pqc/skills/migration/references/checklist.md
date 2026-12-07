@@ -518,6 +518,12 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
     change is a design change needing a change request and verification;
     validated installed bases upgrade slowly; PHI retention of decades puts
     data-at-rest harvest-now risk first.
+    - **Selling to the federal government:** EO 14412 directs FAR rules
+      requiring covered contractors to meet NIST FIPS, including PQC, by
+      2030-12-31, and to cover cryptographic weaknesses in their
+      vulnerability-disclosure programs. The rules were proposed on or after
+      2026-12-19, so check their status before advising.
+      FIPS 140-3-validated modules matter here. *(EO 14412, read 2026-12-07)*
 63. **Telemetry and crash uploaders** with static shared secrets, sending logs
     that can contain personal or patient identifiers over classical client
     TLS.
