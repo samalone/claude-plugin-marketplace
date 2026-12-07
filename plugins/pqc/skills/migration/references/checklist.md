@@ -521,8 +521,9 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
     - **Selling to the federal government:** EO 14412 directs FAR rules
       requiring covered contractors to meet NIST FIPS, including PQC, by
       2030-12-31, and to cover cryptographic weaknesses in their
-      vulnerability-disclosure programs. The rules were proposed on or after
-      2026-12-19, so check their status before advising.
+      vulnerability-disclosure programs. The proposed rules are due by
+      2026-12-19 and 2027-03-19, so check whether they've been published
+      before advising.
       FIPS 140-3-validated modules matter here. *(EO 14412, read 2026-12-07)*
 63. **Telemetry and crash uploaders** with static shared secrets, sending logs
     that can contain personal or patient identifiers over classical client
