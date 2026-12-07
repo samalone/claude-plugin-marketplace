@@ -84,7 +84,13 @@ The negotiated group as of the date given. Re-probe before relying on an entry.
 | Linode Object Storage | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
 | GitHub SSH | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
 | Gmail SMTP | ML-KEM negotiated | 2026-12-06, ess-kubernetes |
-| api.stripe.com | X25519 only, no PQ | 2026-12-06, ess-kubernetes |
+| api.stripe.com | X25519 only, no PQ (again on 2026-12-07) | 2026-12-06, ess-kubernetes |
 | api.nuget.org | ML-KEM negotiated | 2026-12-06, antigen-plus |
 | github.com (HTTPS), nuget.pkg.github.com, ghcr.io | X25519 only, no PQ | 2026-12-06, antigen-plus |
 | login.microsoftonline.com | inconclusive | 2026-12-06, antigen-plus |
+| oauth2, www, admin and sheets.googleapis.com | ML-KEM negotiated | 2026-12-07, drupal6-docker |
+| api.getmaintainx.com, api.givebutter.com | ML-KEM negotiated | 2026-12-07, drupal6-docker |
+| apis.usps.com, secure.shippingapis.com | ML-KEM negotiated | 2026-12-07, drupal6-docker |
+| esignatures.io, api.eversign.com | X25519 only, no PQ | 2026-12-07, drupal6-docker |
+| api.mailgun.net | **TLS 1.2 only**, so no hybrid is possible | 2026-12-07, drupal6-docker |
+| auth.passage.id | handshake failed, cause unknown: re-probe | 2026-12-07, drupal6-docker |

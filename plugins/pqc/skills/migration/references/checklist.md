@@ -22,7 +22,11 @@ holds.
    - Look for the same gap in nginx, HAProxy, Caddy, cloud load balancers and
      CDNs.
    - Fix: list the groups explicitly. For Envoy Gateway that is
-     `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519, P-256]`.
+     `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519,
+     P-384, P-256]`, which keeps P-256 last (D-9) and adds P-384 as the
+     fallback Firefox will prefer. Verified on the wire with Envoy Gateway
+     1.9.4: the hybrid is negotiated, and X25519, P-384, P-256 and TLS 1.2
+     are still accepted. *(ess-kubernetes, 2026-12-07)*
    - Check **every public hostname**; don't assume one ingress setting covers
      them all. Probe with the commands in "Probing on the wire" below.
    - Also check the legs that aren't public: CDN to origin (often opt-in),
@@ -35,6 +39,8 @@ holds.
 3. **Nobody knows how many clients actually get PQ.** Add the TLS version, and
    the negotiated group if the proxy exposes it, to access logs **before**
    deciding item 2. *(ess-kubernetes)*
+   - In Envoy, use the access-log operators `%DOWNSTREAM_TLS_VERSION%` and
+     `%DOWNSTREAM_TLS_CIPHER%`. *(ess-kubernetes, 2026-12-07)*
 4. **The certificate is RSA or ECDSA** (often RSA-2048). *(seen again in
    maintenance: inventory key type, expiry and renewal automation, since this
    is about agility, not an immediate swap; seen again in propercourse)*
@@ -70,6 +76,8 @@ holds.
     - *Observed in maintenance (2026-12-07):* all 16 TLS secrets on the pc and
       ess LKE clusters are RSA-2048 from Let's Encrypt's RSA chain, so they are
       not affected.
+      The ess chain, verified 2026-12-07, is all RSA: Let's Encrypt YR2, then
+      Root YR, then ISRG Root X1. *(ess-kubernetes)*
 
 ## B. Outbound TLS (our code as the client)
 
@@ -81,6 +89,15 @@ holds.
 
    The usual fix is a newer base image. Track the wait in Vigilant and Duet
    (see [tracking.md](tracking.md)).
+   - **Legacy PHP 7.4 has a route** that needs no OpenSSL build: move from
+     Debian bookworm to **trixie**. Sury publishes PHP 7.4.33 for trixie, and
+     trixie ships libssl3t64 3.5.9 and libcurl 8.14.1.
+     *(drupal6-docker, 2026-12-07)*
+   - **Add a build-time guard** so a base-image regression fails the build,
+     for example `RUN openssl version | awk '{split($2,v,"."); exit !(v[1]>3
+     || (v[1]==3 && v[2]>=5))}'`, or the same check against the library the
+     runtime actually links (`php -r 'echo OPENSSL_VERSION_TEXT;'`).
+     *(drupal6-docker)*
 6. **Go binaries built before Go 1.24** offer only the pre-standard Kyber draft,
    so they fall back to X25519. Distro-packaged Go tools (for example apt's
    `rclone`) are the usual culprits. Install current upstream releases instead.
