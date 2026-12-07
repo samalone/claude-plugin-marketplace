@@ -6,6 +6,58 @@ the top, with the date read.
 
 ---
 
+## Chrome: *Keeping HTTPS Connections Safe in Chrome* (2026-12-03)
+
+- **Read:** 2026-12-07. https://blog.google/security/keeping-https-connections-safe-in-chrome/
+  (Chrome Security Team)
+- **Says:**
+  - As of **2027-03-15**, Chrome intends to stop trusting CA keys that use
+    ECDSA P-256 (secp256r1), with a full-page interstitial for chains that
+    include one.
+  - Operators should check their chains and get a replacement from a CA
+    without a P-256 key, ideally one that is CNSA 1.0 compliant. They should
+    also move their own keys off P-256 and deploy X25519MLKEM768.
+  - Google has contacted all affected CAs, but names none.
+  - Full PQ authentication on the web will need Merkle Tree Certificates
+    (draft-ietf-plants-merkle-tree-certs). Chrome will support them, with CA
+    availability "very early next year".
+- **Doesn't say:** that P-256 is broken, whether existing certificates are
+  grandfathered, or anything about P-256 in key exchange or WebAuthn.
+
+## Mozilla: *Accelerating our post-quantum transition* (2026-12-03)
+
+- **Read:** 2026-12-07. https://blog.mozilla.org/en/mozilla/post-quantum-transition/
+  (Dennis Jackson, John Schanck)
+- **Says:**
+  - Mozilla was not told what the discoveries are. It assumes at least one
+    widely deployed public-key system may be within reach of state actors.
+  - It is evaluating interim moves away from weaker algorithms such as P-256
+    in the Web PKI, and will coordinate with the few affected CAs before
+    publishing a plan. No date. Most roots and intermediates already use
+    P-384 or RSA-4096.
+  - Firefox keeps preferring X25519MLKEM768 and, where that is unavailable,
+    will rank P-384 ahead of X25519 and P-256. Servers should enable P-384
+    for key exchange as a fallback.
+  - Firefox's update and add-on signing use mostly P-384 and RSA-4096. Some
+    internal components still use P-256, Curve25519 or RSA-2048; Mozilla is
+    choosing between an interim P-384/RSA-4096 step and going straight to PQ.
+  - PQ certificate authentication shipped in Firefox in 2026-11, for private
+    PKI only. A PQ authentication roadmap is due "in coming weeks". MTCs are
+    the path forward.
+
+## Reuters: Google, Mozilla move to ditch P-256 (Raphael Satter, 2026-12-04, updated 2026-12-05)
+
+- **Read:** by the maintenance session from text the user pasted (2026-12-07).
+  reuters.com refuses automated fetches.
+- **Reports, beyond the two posts above:**
+  - NSA, OpenAI and Anthropic still name no algorithm.
+  - **Speculation, not fact:**
+    - Menezes (Waterloo) and Valsorda (Geomys) point to P-256.
+    - Kobeissi (Symbolic Software) thinks a wider elliptic-curve family is
+      partially weakened, though not practically broken today.
+  - Per CTLogs.dev, as cited by Netwrix's CTO: about half of last month's
+    certificates had P-256 keys, and more than 60 CAs use P-256.
+
 ## NIST statement on cryptographic security research (2026-12-03): reported, not confirmed
 
 - **Reported by:** the maintenance session, which got it from a web-search

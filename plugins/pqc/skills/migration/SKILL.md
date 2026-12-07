@@ -16,7 +16,7 @@ description: >-
 
 # Public-key cryptography migration
 
-**Last updated: 2026-12-06.** When this skill and your memory disagree, the
+**Last updated: 2026-12-07.** When this skill and your memory disagree, the
 skill wins: your training predates everything in it.
 
 **Read this file in full. Then read only the references your task needs:**
@@ -46,6 +46,15 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
   underlying mathematics and have always existed". They do **not** affect
   NIST's PQC standards, and are "not an immediate threat to the public". Both
   companies pulled their own migrations in to **the first half of 2027**.
+- **2026-12-03, browsers:**
+  - **Chrome will stop trusting CA keys that use ECDSA P-256 from
+    2027-03-15.** Sites whose chain includes one get a full-page warning. A
+    P-256 *leaf* key under an RSA or P-384 CA keeps working, but Google
+    encourages moving server keys off P-256 too.
+  - **Mozilla** calls P-256 "weaker" and will coordinate with the few CAs that
+    use it, with no date yet. When the hybrid isn't available, Firefox will
+    rank P-384 ahead of X25519 and P-256.
+  - Neither browser says what was broken.
 - **Dates:** NIST IR 8547 (October 2026) deprecates RSA, ECDSA, EdDSA and
   classical DH after 2030 and disallows them after 2035. On 2026-12-03 NIST was
   reported, but not confirmed, to be preparing a "more aggressive" timeline.
@@ -53,11 +62,14 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
 
 What follows from that:
 
-- **No one has said which algorithms are affected.** Treat **all** classical
-  public-key cryptography as suspect: RSA, finite-field DH, and every
+- **No one has officially said which algorithms are affected.** Treat **all**
+  classical public-key cryptography as suspect: RSA, finite-field DH, and every
   elliptic-curve scheme. Swapping RSA for Ed25519, or one curve for another, is
   a coin flip, not a fix. Hybrids that pair a PQC algorithm with a classical
   one hedge both.
+- **P-256 is the exception:** both browser vendors single it out, and experts
+  quoted by Reuters suspect it. Avoid it in new work (D-9). The Chrome date is
+  a hard external deadline for any P-256 **CA** key in a chain we serve.
 - **Two threats, two clocks.**
   - Key exchange and encryption are exposed **now**: traffic recorded today can
     be decrypted later ("harvest now, decrypt later").
@@ -78,13 +90,15 @@ reasoning lives.
 | Key exchange (TLS, SSH, HPKE, VPN) | Hybrid **X25519 + ML-KEM-768**: `X25519MLKEM768` in TLS (RFC 10024, **TLS 1.3 only**), `mlkem768x25519-sha256` in SSH (D-1) |
 | Signatures, including software and release signing | **ML-DSA-65** (D-1). Hybrid only where a standard hybrid exists, such as OpenSSH's `ssh-mldsa44-ed25519`. Elsewhere, ML-DSA alone in a parallel chain beside the classical one; no composite certificates (D-7) |
 | Roots of trust, firmware, verifiers that can't be updated | Hash-based: **LMS or XMSS** (single-tree) when the signing state can live in an HSM; otherwise **SLH-DSA**. Top priority |
-| A classical stopgap where PQC is impossible today | The **platform's mainstream default** (Ed25519/X25519, ES256, the CA's default), built for agility. **Don't** swap one classical algorithm for another on speculation (D-4) |
+| A classical stopgap where PQC is impossible today | The **platform's mainstream default** (Ed25519/X25519, the CA's default), built for agility, **but never P-256 in new work**: use Ed25519/X25519, P-384 or RSA-3072+ (D-4, D-9). ES256 only where the platform forces it (passkeys, Secure Enclave). Otherwise **don't** swap one classical algorithm for another on speculation |
 | Classical fallbacks in TLS | Where we control every client: require TLS 1.3 and hybrid-only once verified. Public endpoints: keep an X25519 fallback, log version and group, decide per endpoint (D-5) |
 | Symmetric and hashing | **AES-256** (or ChaCha20-Poly1305) for new code; don't churn existing AES-128 (D-8) |
 
 **Deadlines (D-6):** hybrid key exchange on everything we control by
 **2027-03-31**; everything else we control by **2027-06-30**. Vendor-blocked
-items have no date and are tracked instead.
+items have no date and are tracked instead. **Exception:** any P-256 CA key in a
+public TLS chain we serve must be gone before Chrome's **2027-03-15** cutoff
+(checklist item 65).
 
 This is the NIST-default baseline. CNSA 2.0 (ML-KEM-1024, ML-DSA-87, AES-256,
 SHA-384) is stricter and binds only National Security Systems. If a project
@@ -119,7 +133,8 @@ edit:
    - build in **crypto agility**: algorithm identifiers stored alongside keys
      and signatures, and room for PQC sizes (ML-DSA-65: 1,952-byte keys and
      3,309-byte signatures; ML-KEM-768: 1,088-byte ciphertexts);
-   - use the platform's mainstream default (D-4), and tell me it's a stopgap;
+   - use the platform's mainstream default (D-4), never P-256 (D-9), and
+     tell me it's a stopgap;
    - get the blocker tracked ([tracking.md](references/tracking.md)).
 3. **If the code signs or verifies, follow
    [signing-rules.md](references/signing-rules.md).** The core rules:

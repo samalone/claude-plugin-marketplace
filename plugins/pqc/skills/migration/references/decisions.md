@@ -6,6 +6,35 @@ D-n**; don't delete it.
 
 ---
 
+## D-9 · 2026-12-07 · No P-256 in new work (amends D-4)
+
+D-4 stands, but its stopgap list loses ES256 and P-256:
+
+- **New** certificates, keys and TLS configuration don't use P-256 (secp256r1,
+  prime256v1, ES256, `ecdsa-sha2-nistp256`). Use Ed25519/X25519, P-384 or
+  RSA-3072+ instead, whichever the platform supports best. In a TLS group list,
+  put `X25519MLKEM768` first and keep P-256 off it, or last if old clients need
+  it.
+- **Existing** P-256 keys move only where:
+  - a deadline applies: a P-256 **CA** key in a public chain we serve
+    (Chrome, 2027-03-15);
+  - rotation is cheap: an ACME leaf key, changed at its next renewal.
+
+  Everything else is inventoried and waits for the PQC migration.
+- **ES256 stays where the platform forces it:** passkeys and WebAuthn,
+  Secure Enclave and App Attest keys. Note it in the audit as platform-blocked.
+- Moving from RSA or Ed25519 to anything else is still out (D-4).
+
+**Why:** on 2026-12-03 Chrome announced it would distrust P-256 CA keys and
+encouraged moving server keys off P-256, and Mozilla called P-256 "weaker" and
+moved P-384 ahead of it in Firefox. Neither names the broken algorithm, but
+avoiding P-256 in new work costs almost nothing, and the browsers are acting
+on it whatever the truth turns out to be. Broader EC suspicion is still
+speculation, so the rest of D-4 holds.
+
+**Revisit if:** the weak family is named, or Chrome or Mozilla extend the
+distrust to leaf keys.
+
 ## D-8 · 2026-12-06 · AES-256 for new symmetric encryption
 
 New code uses AES-256 (or ChaCha20-Poly1305). Existing AES-128 is **not**
@@ -56,6 +85,8 @@ is named.
 old clients we can't upgrade. The logging step comes from ess-kubernetes.
 
 ## D-4 · 2026-12-06 · Classical stopgap: the platform default, built for agility
+
+*Amended by D-9: no P-256 in new work.*
 
 When new code has to use classical public-key crypto because no PQC option
 exists yet (JWT libraries without ML-DSA, passkeys, public TLS certificates):
@@ -130,6 +161,8 @@ For my own projects (none are National Security Systems):
   request another monitor. When it lands, revisit D-6.
 - **When the weak family is named:** revisit D-1, D-4 and D-7, and re-triage
   audits by their RSA/EC tags.
+  Partial signal so far: browsers single out P-256 (D-9); nothing official
+  on other curves or RSA.
 - **Third parties we can't migrate ourselves** (Let's Encrypt and WebPKI
   certificates, APNs, OAuth providers, cluster providers): track their roadmaps
   (D-3).

@@ -38,13 +38,38 @@ holds.
 4. **The certificate is RSA or ECDSA** (often RSA-2048). *(seen again in
    maintenance: inventory key type, expiry and renewal automation, since this
    is about agility, not an immediate swap; seen again in propercourse)*
+   - No browser-trusted PQ certificates exist yet, so defer the PQ move.
+     Short-lived ACME certificates make a later switch quick.
+     *(ess-kubernetes)*
+   - **Don't switch RSA to ECDSA, or ECDSA to RSA, on speculation** (D-4).
+     The exception is P-256: see item 65.
    - **Make sure renewal also rotates the private key**, so a key that is ever
      recovered ages out at the next renewal. In cert-manager that is
      `privateKey.rotationPolicy: Always`, which is the default only from 1.18:
-     check older installs. *(propercourse, 2026-12-06)* No browser-trusted PQ certificates exist
-   yet, so defer this. **Don't switch RSA to ECDSA on speculation** while the
-   affected algorithms are unnamed. Short-lived ACME certificates make a later
-   switch quick. *(ess-kubernetes)*
+     check older installs. *(propercourse, 2026-12-06)*
+65. **P-256 in the certificate chain.** *(Chrome and Mozilla, 2026-12-03; D-9)*
+    - **A CA key (intermediate or root) on P-256 is a hard deadline:** Chrome
+      shows a full-page warning for such chains from **2027-03-15**. Check
+      each served chain, for example with
+      `openssl s_client -connect host:443 -showcerts </dev/null` and then
+      `openssl x509 -noout -text`, reading each issuer's
+      `Public-Key`/`ASN1 OID`.
+    - Issuers reported as using P-256 intermediates include Google Trust
+      Services WE1 (which GTS is replacing), Amazon Trust Services (most of the
+      affected certificates still valid past the date), some Cloudflare,
+      ZeroSSL and Sectigo ECC intermediates. Let's Encrypt's ECDSA
+      intermediates are P-384, and its RSA chain is unaffected. [secondary
+      reports, 2026-12-04..06; verify the actual chain]
+    - **A P-256 leaf key** under an RSA or P-384 CA keeps working. Per D-9,
+      change it at the next renewal if that's cheap: P-384 or RSA. Defaults
+      to check:
+      - cert-manager `privateKey.algorithm: ECDSA` without a `size` (256);
+      - Caddy, whose default is a P-256 key;
+      - Traefik, certbot and lego `--key-type`;
+      - cloud-managed certificates (ACM, GCP).
+    - *Observed in maintenance (2026-12-07):* all 16 TLS secrets on the pc and
+      ess LKE clusters are RSA-2048 from Let's Encrypt's RSA chain, so they are
+      not affected.
 
 ## B. Outbound TLS (our code as the client)
 
@@ -198,6 +223,15 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     - the edge's classical fallback group (X25519 vs P-256);
     - SSH host and user keys;
     - DKIM keys.
+    - **P-256 has already been singled out (D-9), so inventory it now:**
+      ES256 JWTs, `ecdsa-sha2-nistp256` SSH host and user keys, P-256 in TLS
+      group lists, cosign and other ECDSA signing keys, Apple Secure Enclave
+      and App Attest keys (P-256 only, so platform-blocked), and passkeys
+      (ES256).
+    - Passkey public keys are held only by the relying party, so forging an
+      assertion needs our database. That makes them less urgent than
+      certificates, whose public keys are published. *(maintenance,
+      2026-12-07)*
 43. **Signing and supply chain:**
     - git commit and tag signing policy;
     - release artifact signing;

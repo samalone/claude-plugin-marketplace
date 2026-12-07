@@ -70,6 +70,8 @@ key exchange, ML-DSA-65 for signatures.
 | .NET | .NET Framework 4.x: no PQC types. .NET 10: `MLKem`, `SlhDsa`, `CompositeMLDsa`; CNG-backed on Windows; reportedly not on macOS [docs: [What's new in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries)] | .NET 10: `MLDsa` [docs] | Check `IsSupported` at run time |
 | IIS 10 | Negotiates `X25519MLKEM768` on TLS 1.3 [verified 2026-12-06, antigen-plus probe] | n/a | Other hosts on the same domain may not (checklist 60) |
 | Browsers / WebAuthn | n/a | Passkeys are classical (ES256 −7, EdDSA −8, RS256 −257), with no PQC passkeys [model]. COSE ML-DSA is **RFC 9964**: key type AKP = 7, and alg −48/−49/−50 for ML-DSA-44/65/87 [verified 2026-12-06, swift-webauthn, against the IANA registries] | Platform blocked. Some server libraries' defaults still include RS1 (−65535) [verified 2026-12-06, registrar]. See checklist.md §F. |
+| Chrome (WebPKI) | Hybrid key exchange since 2024 | **Distrusts ECDSA P-256 CA keys from 2027-03-15**: full-page warning for any chain containing one. Leaf keys are not covered, but Google encourages moving them off P-256. Plans Merkle Tree Certificates for PQ authentication from early 2027 [Google, 2026-12-03] | Check chains now (checklist item 65). |
+| Firefox | X25519MLKEM768 preferred, used in about half of Firefox's handshakes | No P-256 distrust date yet. When the hybrid is unavailable it will rank P-384 ahead of X25519 and P-256, so servers should enable P-384 as a fallback. PQ certificate authentication shipped for private PKI only (2026-11) [Mozilla, 2026-12-03] | Watch for Mozilla's PQ authentication roadmap. |
 
 ## Third parties, probed
 
