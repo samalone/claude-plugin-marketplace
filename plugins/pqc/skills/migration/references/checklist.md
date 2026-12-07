@@ -91,9 +91,20 @@ holds.
      the products directory moved, and resource bundles are now `*.bundle`.
      *(registrar, 2026-12-07)*
    - **Swift NIO clients** (AsyncHTTPClient, MySQLNIO, PostgresNIO) use
-     swift-nio-ssl's vendored BoringSSL, which doesn't offer the hybrid
-     unless `TLSConfiguration.curves` lists `.x25519_MLKEM768` first.
-     *(registrar)*
+     swift-nio-ssl's vendored BoringSSL, which offers the hybrid by default
+     from **2.37.1**. Check the resolved version in `Package.resolved`, and
+     that no explicit `TLSConfiguration.curves` leaves the hybrid out.
+     *(ProperCourse; verified against the source, 2026-12-07)*
+
+   **One image can hold several TLS stacks.** Judge each outbound call by
+   the client library it actually uses, not by the image's OpenSSL. On a
+   noble image with OpenSSL 3.0, Swift's URLSession (libcurl and the system
+   OpenSSL) can't offer the hybrid, while AsyncHTTPClient (bundled BoringSSL)
+   already does. Go, Rust/rustls and Java also carry their own stacks. A
+   scanner that reads only the base image's OpenSSL both over-reports and
+   under-reports. And a capable client gains nothing if the far end can't
+   do the hybrid, so probe the server too (item 8). *(ProperCourse,
+   2026-12-07)*
 
    **Check the version before planning work:** an image may already ship
    OpenSSL 3.5 or later and need nothing (weasyprint's has 3.5.10).
