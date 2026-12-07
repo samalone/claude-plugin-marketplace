@@ -97,3 +97,4 @@ The negotiated group as of the date given. Re-probe before relying on an entry.
 | auth.passage.id | handshake failed, cause unknown: re-probe | 2026-12-07, drupal6-docker |
 | api.clockify.me, app.clockify.me, www.expensify.com | ML-KEM negotiated | 2026-12-07, registrar |
 | integrations.expensify.com | X25519 only, no PQ (unlike www.expensify.com) | 2026-12-07, registrar |
+| us-east-1.linodeobjects.com, hc-ping.com | ML-KEM negotiated (with rclone 1.76.0) | 2026-12-07, ess-prune |

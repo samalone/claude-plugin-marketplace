@@ -111,6 +111,13 @@ holds.
    *(ess-kubernetes, 2026-12-07)* Otherwise, the usual fix is a newer base
    image. Track the wait in Vigilant and Duet
    (see [tracking.md](tracking.md)).
+   - **Moving to ubuntu:26.04 also swaps coreutils** for uutils (the Rust
+     rewrite; 0.10.0 there). Common `date` parsing worked in ess-prune, but
+     scripts that rely on GNU-only behaviour (`date -d` relative phrases,
+     odd formats, other GNU flags) can change meaning silently. After the
+     move, run the image's scripts under the new base, or install GNU
+     coreutils explicitly (Ubuntu packages them as an alternative). Debian
+     trixie keeps GNU coreutils. *(ess-prune via maintenance, 2026-12-07)*
    - **Legacy PHP 7.4 has a route** that needs no OpenSSL build: move from
      Debian bookworm to **trixie**. Sury publishes PHP 7.4.33 for trixie, and
      trixie ships libssl3t64 3.5.9 and libcurl 8.14.1.
@@ -132,6 +139,9 @@ holds.
      Check each TLS client with `go version -m <path>` or `<binary> version`.
      Debian 13 and Ubuntu 24.04 both ship rclone 1.60.1. *(ess-kubernetes,
      2026-12-07)*
+   - Upstream rclone v1.76.0 (go1.27.3) negotiates X25519MLKEM768 with Linode
+     Object Storage and hc-ping.com; Debian's rclone 1.60.1 doesn't.
+     *(ess-prune, 2026-12-07)*
 7. **Sidecars and agents make outbound TLS too:** log shippers such as Vector,
    backup tools, metrics agents. Check which TLS stack each one is built on.
    *(ess-kubernetes)*
