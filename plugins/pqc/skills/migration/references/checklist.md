@@ -135,7 +135,9 @@ holds.
      hold several Go binaries built with different toolchains, and scanners
      misattribute them. In ess-backup, a scanner reported Go 1.26, which came
      from kubectl, while the TLS client that mattered (apt rclone 1.60.1) was
-     built with go1.23.2. In ess-prune, trivy listed no Go stdlib at all.
+     built with go1.23.2. In ess-prune, trivy listed no Go stdlib at all:
+     its default "precise" mode skips Go binaries owned by OS packages
+     (Vigilant now scans in comprehensive mode, vigilant-kr9).
      Check each TLS client with `go version -m <path>` or `<binary> version`.
      Debian 13 and Ubuntu 24.04 both ship rclone 1.60.1. *(ess-kubernetes,
      2026-12-07)*
