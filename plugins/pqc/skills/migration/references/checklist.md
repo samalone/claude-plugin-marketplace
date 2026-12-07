@@ -86,6 +86,12 @@ holds.
    - PHP images on OpenSSL 3.0;
    - Swift on Linux, where URLSession goes through libcurl and the system
      OpenSSL (Ubuntu 24.04 ships 3.0.13).
+     The fix is a Swift 6.4 image on resolute or trixie, which needs no code
+     change (platforms.md). *(registrar, 2026-12-07)*
+   - **Swift NIO clients** (AsyncHTTPClient, MySQLNIO, PostgresNIO) use
+     swift-nio-ssl's vendored BoringSSL, which doesn't offer the hybrid
+     unless `TLSConfiguration.curves` lists `.x25519_MLKEM768` first.
+     *(registrar)*
 
    The usual fix is a newer base image. Track the wait in Vigilant and Duet
    (see [tracking.md](tracking.md)).
@@ -121,7 +127,10 @@ holds.
    - ask me for a Duet monitor;
    - prioritize by how sensitive the data sent there is.
 
-   *(ess-kubernetes)*
+   **Probe every hostname the project calls, not just the vendor's main
+   domain:** one vendor can differ by host. On 2026-12-07 www.expensify.com
+   negotiated the hybrid while integrations.expensify.com did not.
+   *(ess-kubernetes; registrar)*
 
 ## C. Data at rest and beyond TLS
 
@@ -155,6 +164,14 @@ holds.
     with the hybrid group inside the tunnel for sensitive traffic, or
     WireGuard's pre-shared-key option where you control both peers.
     *(maintenance)*
+66. **Database connections without TLS at all.** Check, don't assume: the ESS
+    production MariaDB reported `have_ssl=DISABLED`, so its in-cluster traffic
+    is plaintext. That's a separate finding from PQ key exchange, and comes
+    before it. Report it, and decide with me whether the network path
+    (cluster network, overlay) is an acceptable boundary. Check
+    `SHOW VARIABLES LIKE 'have_ssl'` (MySQL/MariaDB), `SHOW ssl` and
+    `pg_stat_ssl` (PostgreSQL), and the client's `sslmode` or `ssl-mode`.
+    *(registrar, 2026-12-07)*
 
 ## D. Kubernetes credentials
 

@@ -53,6 +53,7 @@ key exchange, ML-DSA-65 for signatures.
 |---|---|---|---|
 | OpenSSL | 3.5+ (April 2025): ML-KEM, with `X25519MLKEM768` in the default TLS groups [model] | 3.5+, along with SLH-DSA [model] | Check what the distro or base image ships. Debian/Ubuntu LTS may be older. |
 | BoringSSL / AWS-LC | `X25519MLKEM768` [model] | AWS-LC has ML-DSA [model] | |
+| swift-nio-ssl / AsyncHTTPClient (vendored BoringSSL) | 2.37.4 defines `NIOTLSCurve.x25519_MLKEM768` (0x11EC), **but BoringSSL's default groups are X25519, P-256, P-384**, so the hybrid is offered only if `TLSConfiguration.curves` lists it [verified 2026-12-07, registrar] | n/a | Affects outbound AsyncHTTPClient calls and MySQLNIO/PostgresNIO TLS from Swift servers. |
 | Go | 1.24+: `crypto/mlkem`, with `X25519MLKEM768` on by default in `crypto/tls` [model; default behaviour seen again by maintenance 2026-12-06]. **Kubernetes components and other Go binaries inherit their build's Go version**, so check what they were built with, not the host | Not in the standard library as of model knowledge [unknown since] | Setting `tls.Config.CurvePreferences` explicitly can turn the hybrid off: check for it. |
 | swift-crypto (Apple's cross-platform CryptoKit) | [unknown] | ML-DSA-65 and ML-DSA-87, **but not ML-DSA-44** [verified 2026-12-06, swift-webauthn] | Check the parameter set you need actually exists before designing around it. |
 | Apple (CryptoKit, Network.framework, URLSession) | iOS/macOS 26: `MLKEM768`/`MLKEM1024`, X-Wing HPKE, and hybrid TLS in URLSession/Network.framework [model] | `MLDSA65`/`MLDSA87` in CryptoKit, OS 26+ [model] | The deployment target decides availability. Older OS versions need a fallback path. |
@@ -62,7 +63,7 @@ key exchange, ML-DSA-65 for signatures.
 | Node.js | [unknown] (depends on its bundled OpenSSL version) | [unknown] | |
 | Envoy / Envoy Gateway | Capable, but **doesn't offer the hybrid unless it is listed**: it picked X25519 over a client's `X25519MLKEM768`. Fix: `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519, P-256]` [verified 2026-12-06, ess-kubernetes] | n/a | |
 | PHP (official images) | Images built on OpenSSL 3.0 have no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Needs a base image with OpenSSL 3.5+. |
-| Swift on Linux | URLSession uses libcurl and the system OpenSSL. Ubuntu 24.04 ships OpenSSL 3.0.13, so no ML-KEM [verified 2026-12-06, ess-kubernetes] | n/a | Apple platforms are different; see the Apple row. |
+| Swift on Linux | URLSession uses libcurl and the system OpenSSL. Ubuntu 24.04 (noble) ships OpenSSL 3.0.13, so no ML-KEM [verified 2026-12-06, ess-kubernetes]. **Fix: Swift 6.4 images on a newer base, with no code change.** `swift:6.4-resolute-slim` (Ubuntu 26.04.1) ships libssl3t64 3.5.5 and libcurl 8.18.0, and its curl negotiated X25519MLKEM768 by default. `swift:6.4-trixie` ships OpenSSL 3.5.9, also hybrid by default. Swift 6.3 images exist only on noble, jammy and bookworm [verified 2026-12-07, registrar] | n/a | Apple platforms are different; see the Apple row. |
 | Go tools from distro packages | Built with Go before 1.24, they offer only the pre-standard Kyber draft and fall back to X25519 (for example apt's `rclone`) [verified 2026-12-06, ess-kubernetes] | n/a | Use upstream releases. |
 | nginx / ingress-nginx | `ssl_ecdh_curve X25519MLKEM768:X25519;` when built against OpenSSL 3.5+; the ingress-nginx ConfigMap key is `ssl-ecdh-curve` [model] | n/a | Check the controller image's OpenSSL version. |
 | Windows SChannel (the TLS stack for .NET Framework, and for .NET on Windows) | Hybrid groups via KB5089573 (Windows 11 24H2/25H2) and KB5095091 (26H1), **off by default**. Default client groups on build 26300.9974: x25519, secp256r1, secp384r1 [verified 2026-12-06, antigen-plus, local `s_server` test]. Exact enablement policy [unknown]. Sources: Microsoft's [Windows TLS 1.3 and PQC FAQ](https://techcommunity.microsoft.com/blog/post-quantum-crypto-tech-blog/windows-tls-1-3-and-post-quantum-crypto-faq/4556389) and [TLS supported groups](https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later) | n/a | .NET Framework 4.x and .NET 10 (pwsh) both inherit it [verified 2026-12-06, antigen-plus] |
@@ -89,8 +90,10 @@ The negotiated group as of the date given. Re-probe before relying on an entry.
 | github.com (HTTPS), nuget.pkg.github.com, ghcr.io | X25519 only, no PQ | 2026-12-06, antigen-plus |
 | login.microsoftonline.com | inconclusive | 2026-12-06, antigen-plus |
 | oauth2, www, admin and sheets.googleapis.com | ML-KEM negotiated | 2026-12-07, drupal6-docker |
-| api.getmaintainx.com, api.givebutter.com | ML-KEM negotiated | 2026-12-07, drupal6-docker |
+| api.getmaintainx.com, api.givebutter.com | ML-KEM negotiated | 2026-12-07, drupal6-docker, registrar |
 | apis.usps.com, secure.shippingapis.com | ML-KEM negotiated | 2026-12-07, drupal6-docker |
 | esignatures.io, api.eversign.com | X25519 only, no PQ | 2026-12-07, drupal6-docker |
-| api.mailgun.net | **TLS 1.2 only**, so no hybrid is possible | 2026-12-07, drupal6-docker |
+| api.mailgun.net | **TLS 1.2 only**: rejects TLS 1.3 with alert 70, so no hybrid is possible | 2026-12-07, drupal6-docker, registrar |
 | auth.passage.id | handshake failed, cause unknown: re-probe | 2026-12-07, drupal6-docker |
+| api.clockify.me, app.clockify.me, www.expensify.com | ML-KEM negotiated | 2026-12-07, registrar |
+| integrations.expensify.com | X25519 only, no PQ (unlike www.expensify.com) | 2026-12-07, registrar |
