@@ -139,6 +139,9 @@ holds.
      Check each TLS client with `go version -m <path>` or `<binary> version`.
      Debian 13 and Ubuntu 24.04 both ship rclone 1.60.1. *(ess-kubernetes,
      2026-12-07)*
+   - Fix used in ess-backup (e6b46b9): install upstream's `.deb`, pinned by
+     SHA-256. (Gotcha: rclone reads every `RCLONE_*` environment variable as
+     a flag, so a Docker `ARG RCLONE_VERSION` breaks `RUN rclone version`.)
    - Upstream rclone v1.76.0 (go1.27.3) negotiates X25519MLKEM768 with Linode
      Object Storage and hc-ping.com; Debian's rclone 1.60.1 doesn't.
      *(ess-prune, 2026-12-07)*
@@ -310,6 +313,13 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     GitHub's push-time verification record), so **sign now** wherever
     tamper-evidence matters, and plan the move to hybrid keys when the
     platforms accept them. *(maintenance)*
+    - **Upstream releases we verify by a classical signature.** rclone's
+      `SHA256SUMS` is PGP-signed with a DSA key and a `Hash: SHA1` header,
+      which is classical and weak. Pinning the downloaded artifact by SHA-256
+      in the Dockerfile doesn't depend on that signature after the pin is
+      made, so prefer hash pins, checked once against the signature when you
+      update them. Track the upstream's signing scheme (D-3) when the
+      signature is the only check. *(ess-backup, 2026-12-07)*
 49. **One key used for both signing and encryption** (for example, an RSA key
     that signs API requests and also wraps data keys). Split the roles before
     migrating; the PQC replacements are different algorithms (ML-DSA vs
