@@ -87,13 +87,18 @@ holds.
    - Swift on Linux, where URLSession goes through libcurl and the system
      OpenSSL (Ubuntu 24.04 ships 3.0.13).
      The fix is a Swift 6.4 image on resolute or trixie, which needs no code
-     change (platforms.md). *(registrar, 2026-12-07)*
+     change (platforms.md). Swift 6.4 brings its own build changes, though:
+     the products directory moved, and resource bundles are now `*.bundle`.
+     *(registrar, 2026-12-07)*
    - **Swift NIO clients** (AsyncHTTPClient, MySQLNIO, PostgresNIO) use
      swift-nio-ssl's vendored BoringSSL, which doesn't offer the hybrid
      unless `TLSConfiguration.curves` lists `.x25519_MLKEM768` first.
      *(registrar)*
 
-   The usual fix is a newer base image. Track the wait in Vigilant and Duet
+   **Check the version before planning work:** an image may already ship
+   OpenSSL 3.5 or later and need nothing (weasyprint's has 3.5.10).
+   *(ess-kubernetes, 2026-12-07)* Otherwise, the usual fix is a newer base
+   image. Track the wait in Vigilant and Duet
    (see [tracking.md](tracking.md)).
    - **Legacy PHP 7.4 has a route** that needs no OpenSSL build: move from
      Debian bookworm to **trixie**. Sury publishes PHP 7.4.33 for trixie, and
