@@ -23,6 +23,24 @@ D-4 stands, but its stopgap list loses ES256 and P-256:
   Everything else is inventoried and waits for the PQC migration.
 - **ES256 stays where the platform forces it:** passkeys and WebAuthn,
   Secure Enclave and App Attest keys. Note it in the audit as platform-blocked.
+  - **"Forced" means the key is generated in hardware that offers nothing
+    else, not that the code calls a P-256 API.** Check where the key is
+    generated before claiming the exception. A software CryptoKit
+    `P256.Signing.PrivateKey` is never forced, and neither is any key stored
+    in a synchronizable (iCloud) Keychain item: Secure Enclave keys can't
+    leave the device that made them, so a synced key is always software.
+    *(Added 2026-12-08, from ProperCourse, pc-5jw.11.)*
+  - **The Secure Enclave stopped forcing P-256 at OS 26.** CryptoKit's
+    `SecureEnclave` namespace has `MLDSA65` and `MLDSA87` (and `MLKEM768`,
+    `MLKEM1024`) from iOS, macOS and the other Apple OSes 26.0 [verified
+    2026-12-08, Apple CryptoKit docs]. So a Secure Enclave key is forced to
+    P-256 only when the deployment target is below 26, or the verifier can't
+    yet take ML-DSA. App Attest keys are still P-256, because Apple generates
+    them.
+  - **Android:** StrongBox offers only P-256 among elliptic curves, so a
+    StrongBox key is forced [verified 2026-12-08, Android Keystore docs]. A
+    TEE-backed AndroidKeyStore key on Android 13+ may also offer Ed25519
+    [unverified]. No Android Keystore documentation mentions ML-DSA.
 - Moving from RSA or Ed25519 to anything else is still out (D-4).
 
 **Why:** on 2026-12-03 Chrome announced it would distrust P-256 CA keys and

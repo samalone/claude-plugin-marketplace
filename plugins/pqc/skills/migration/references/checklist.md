@@ -328,8 +328,11 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     - **P-256 has already been singled out (D-9), so inventory it now:**
       ES256 JWTs, `ecdsa-sha2-nistp256` SSH host and user keys, P-256 in TLS
       group lists, cosign and other ECDSA signing keys, Apple Secure Enclave
-      and App Attest keys (P-256 only, so platform-blocked), and passkeys
-      (ES256).
+      and App Attest keys, Android StrongBox and AndroidKeyStore keys, and
+      passkeys (ES256). Record where each key is **generated**: only a
+      hardware key with no other option is platform-blocked (D-9). A software
+      or iCloud-synced P-256 key is ordinary new-work P-256, and a Secure
+      Enclave key can move to ML-DSA once the deployment target is OS 26.
     - Passkey public keys are held only by the relying party, so forging an
       assertion needs our database. That makes them less urgent than
       certificates, whose public keys are published. *(maintenance,
