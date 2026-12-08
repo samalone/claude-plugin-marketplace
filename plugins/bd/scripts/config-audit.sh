@@ -333,6 +333,27 @@ else
     f_stop "schema.state" "$REGMIG registered migration(s) pending (schema ${SCHEMAV:-?}) — real schema work. Needs the single-designated-migrator path, and any other clone must adopt with \`bd bootstrap\` rather than migrating itself."
 fi
 
+# --- stored is_blocked flags ---------------------------------------------
+# Migration 0059 (bd 1.3.0) recomputed is_blocked with a recursive query that
+# the embedded engine and Dolt servers before 2.4.0 mis-plan (dolthub/dolt#11886,
+# beads #7037): blockedness leaks across relates-to/discovered-from/tracks
+# edges, and the wrongly flagged beads drop out of `bd ready` AND `bd blocked`.
+# No release repairs it on its own; the 1.3.2+ upgrade notes say to run
+# `bd recompute-blocked` once per workspace. It cannot be checked read-only
+# (`bd sql` is unsupported in embedded mode, and reimplementing the recursive
+# predicate would risk the same planner bug), so this is not a FAIL: --apply
+# simply always runs it. It is idempotent and writes nothing when the flags are
+# already right. Gated on 1.3.2, the first release whose runtime recompute the
+# upgrade note vouches for.
+RECOMPUTE_MIN=1.3.2
+if ver_lt "$BDVER" "$RECOMPUTE_MIN"; then
+    RECOMPUTE_OK=0
+    f_info "blocked.recompute" "bd $BDVER predates $RECOMPUTE_MIN — upgrade, then --apply runs \`bd recompute-blocked\`"
+else
+    RECOMPUTE_OK=1
+    f_info "blocked.recompute" "not checkable read-only — --apply always runs \`bd recompute-blocked\` (idempotent; repairs flags migration 0059 mis-set)"
+fi
+
 # ===========================================================================
 # 3. Health checks (mode-aware)
 # ===========================================================================
@@ -497,7 +518,8 @@ esac
 # ===========================================================================
 # `bd dolt show` printed "Remotes: (none)" even when a remote existed (reproduced
 # on 1.3.0 against bd-mode, which has one; 1.3.4 lists it correctly in embedded
-# mode, server mode not re-checked), and the config key is sync.remote,
+# mode but still prints "(none)" in server mode, checked on macdown), and the
+# config key is sync.remote,
 # so `bd config get sync.git-remote` reporting "not set" is the wrong key rather
 # than a missing remote. `bd dolt remote list` is the authority.
 _rl=$(bd dolt remote list 2>&1) || _rl=""
@@ -785,6 +807,7 @@ remote.present
 remote.transport
 remote.ref
 schema.state
+blocked.recompute
 config.export.auto
 config.dolt.auto-push
 config.backup.git-push
@@ -800,6 +823,15 @@ claudemd.memory-note
 '
 
 has_fail() { grep -q "^FAIL	$1	" "$FINDINGS" 2>/dev/null; }
+
+# A step is planned when its finding FAILed — except blocked.recompute, which
+# has no read-only check and so runs on every --apply (see its INFO finding).
+planned() {
+    case "$1" in
+        blocked.recompute) [ "$RECOMPUTE_OK" = 1 ] ;;
+        *)                 has_fail "$1" ;;
+    esac
+}
 
 # Repair log, rendered after the run.
 APPLIED="$WORK/applied.txt"; : > "$APPLIED"
@@ -943,6 +975,36 @@ apply_one() {
             skipped "schema stamp: \`bd migrate\` failed"
         fi ;;
 
+    blocked.recompute)
+        # The JSON object is the tail of stdout; anything bd prints first (a
+        # notice, a warning) would break a plain jq, so start at the first '{'.
+        # bd refuses while `issues` has uncommitted Dolt changes ("needs a clean
+        # working set"). Committing someone else's pending writes is not this
+        # step's call, so report it and leave it (measured on 1.3.4).
+        local _rb _n _err="$WORK/recompute.err"
+        if ! _rb=$(bd recompute-blocked --json 2>"$_err"); then
+            if grep -q "clean working set" "$_err" 2>/dev/null; then
+                skipped "is_blocked: not recomputed — uncommitted Dolt changes to issues; commit them (\`bd vc commit\`) and re-run --apply"
+            else
+                skipped "is_blocked: \`bd recompute-blocked\` failed: $(head -n1 "$_err" 2>/dev/null)"
+            fi
+            return 0
+        fi
+        _n=$(sed -n '/^{/,$p' <<<"$_rb" | jq -r '.rows_corrected // empty' 2>/dev/null) || _n=""
+        case "$_n" in
+            0)  did "is_blocked flags already consistent (\`bd recompute-blocked\`, nothing corrected)" ;;
+            ''|*[!0-9]*)
+                skipped "is_blocked: could not read rows_corrected from \`bd recompute-blocked --json\`" ;;
+            *)  did "corrected $_n stale is_blocked flag(s) (\`bd recompute-blocked\`, committed to Dolt)"
+                # Re-read the remote: remote.present may have added it earlier
+                # in this run, and `bd dolt push` exits 0 with none configured.
+                case "$(bd dolt remote list 2>/dev/null)" in
+                    *"No remotes"*|"") skipped "recomputed flags not pushed: no Dolt remote" ;;
+                    *) if "$SYNC_LOCK" bd dolt push >/dev/null 2>&1; then did "pushed the recomputed flags"
+                       else skipped "recomputed flags: \`bd dolt push\` failed"; fi ;;
+                esac ;;
+        esac ;;
+
     config.export.auto)    set_yaml_key export.auto    false; did "set export.auto=false" ;;
     config.dolt.auto-push) set_yaml_key dolt.auto-push false; did "set dolt.auto-push=false (off on every project; sync is a deliberate \`bd sync\`)" ;;
     config.backup.git-push) set_yaml_key backup.git-push false; did "set backup.git-push=false" ;;
@@ -1078,7 +1140,7 @@ MEMEOF
 if [ "$APPLY" = 1 ]; then
     PLAN=""
     for _id in $REPAIR_ORDER; do
-        has_fail "$_id" && PLAN="$PLAN $_id"
+        planned "$_id" && PLAN="$PLAN $_id"
     done
     # FAIL findings with no entry in the table — reported, never silently dropped.
     UNHANDLED=""
@@ -1108,7 +1170,9 @@ if [ "$APPLY" = 1 ]; then
     if [ "$ASSUME_YES" != 1 ]; then
         printf '\nWould apply, in this order (durability first):\n\n'
         for _id in $PLAN; do
-            printf '  %-46s %s\n' "$_id" "$(grep "^FAIL	$_id	" "$FINDINGS" | cut -f3 | cut -c1-70)"
+            if [ "$_id" = blocked.recompute ]; then _why="recompute stored is_blocked flags (idempotent)"
+            else _why=$(grep "^FAIL	$_id	" "$FINDINGS" | cut -f3 | cut -c1-70); fi
+            printf '  %-46s %s\n' "$_id" "$_why"
         done
         [ -n "$UNHANDLED" ] && printf '\nNo automatic repair (left for you):%s\n' "$UNHANDLED"
         # Only promise a push when the plan actually contains one. The steps that
@@ -1119,6 +1183,8 @@ if [ "$APPLY" = 1 ]; then
         case " $PLAN " in
             *" remote.ref "*|*" schema.state "*|*" config.doctor.suppress."*)
                 printf '\nThis writes to the repo and pushes refs/dolt/data. Re-run with --yes to do it.\n' ;;
+            *" blocked.recompute "*)
+                printf '\nThis writes to the working tree, and commits and pushes refs/dolt/data only if the recompute corrects any flags. Re-run with --yes to do it.\n' ;;
             *)
                 printf '\nThis writes to the working tree only — no push, no commit. Re-run with --yes to do it.\n' ;;
         esac

@@ -138,8 +138,9 @@ For a single-user, single-machine project:
     `scripts/config-audit.sh` does all of this for you; see step 0.
 - **Display quirks — don't be fooled into "fixing" a non-problem.** Both
   reproduce on 1.3.0. `bd dolt show` prints `Remotes: (none)` even when a remote
-  exists (verified against `bd-mode`, which has one; 1.3.4 lists the remote
-  correctly in embedded mode, server mode not re-checked), and the remote key is
+  exists (verified against `bd-mode`, which has one; on 1.3.4 it lists the
+  remote in embedded mode but still prints `(none)` in server mode, checked on
+  `macdown`), and the remote key is
   `sync.remote` (so `bd config get sync.git-remote` reports "not set in
   config.yaml" — that's the wrong key, not a missing remote). Treat
   `bd dolt remote list` plus a successful `bd dolt push` (and the
@@ -294,11 +295,12 @@ re-verify a surprising finding against `bd <command> --help`, then bump
   under 1.3.0, so all of them qualify, and no bd release repairs it
   automatically. The command is idempotent, works in every storage mode
   (`bd sql` does not work in embedded mode, so there is no read-only probe),
-  reports `rows_corrected`, and commits the result to Dolt; when that count is
-  non-zero, push through the lock
-  (`"<plugin>/scripts/with-sync-lock.sh" bd dolt push`). `config-audit.sh` does
-  not run it — the flag cannot be checked read-only — so ask me once per
-  project rather than assuming it was done.
+  reports `rows_corrected`, and commits the result to Dolt. Because the flag
+  cannot be checked read-only, `config-audit.sh` reports it as an INFO finding
+  (`blocked.recompute`) and **`--apply` runs it every time**, right after the
+  schema stamp, pushing through the lock only when it corrected something. So
+  an `--apply` on an otherwise clean project still shows a one-step plan; that
+  is expected, not drift.
 - **Never run `bd compact` or `bd flatten` on a clone that adopted migration
   0062 by `bd dolt pull` or `bd bootstrap`** (beads #7039, unfixed through
   1.3.4): those clones have an empty `events` table, and the upstream restore

@@ -375,6 +375,54 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
     [ "$(grep -cE '^dolt\.auto-push: false$' "$PROJECT/.beads/config.yaml")" -eq 1 ]
 }
 
+@test "config-audit: blocked.recompute is INFO read-only and always planned by --apply" {
+    make_project
+    run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network"
+    [ "$(status_of 'blocked.recompute')" = "INFO" ]
+    apply
+    [[ "$output" == *"blocked.recompute"*"idempotent"* ]]
+}
+
+@test "config-audit: --apply --yes on consistent flags reports nothing corrected" {
+    make_project
+    apply --yes
+    [[ "$output" == *"is_blocked flags already consistent"* ]]
+}
+
+# The shape migration 0059 left behind (beads #7037): a bead flagged blocked
+# with only a relates-to edge, so it vanishes from BOTH `bd ready` and
+# `bd blocked`. bd sql is unsupported in embedded mode, so plant the stale
+# flag with the dolt CLI directly in the embedded data directory.
+@test "config-audit: --apply --yes repairs a stale is_blocked flag" {
+    command -v dolt >/dev/null || skip "dolt CLI not installed"
+    make_project
+    local a b
+    a=$(cd "$PROJECT" && bd create --title a --json 2>/dev/null | jq -r .id)
+    b=$(cd "$PROJECT" && bd create --title b --json 2>/dev/null | jq -r .id)
+    ( cd "$PROJECT" && bd dep add "$b" "$a" --type relates-to >/dev/null 2>&1 )
+    ( cd "$PROJECT/.beads/embeddeddolt/$BDT_DB" \
+        && dolt sql -q "UPDATE issues SET is_blocked = 1 WHERE id = '$b'" >/dev/null \
+        && dolt add -A && dolt commit -m "plant stale is_blocked" >/dev/null )
+    run bash -c "cd '$PROJECT' && bd ready --json | jq -r '.[].id'"
+    [[ "$output" != *"$b"* ]]                       # the bug: hidden from ready
+
+    apply --yes
+    [[ "$output" == *"corrected 1 stale is_blocked flag"* ]]
+    run bash -c "cd '$PROJECT' && bd ready --json | jq -r '.[].id'"
+    [[ "$output" == *"$b"* ]]
+}
+
+@test "config-audit: --apply skips the recompute, with the reason, on uncommitted issue changes" {
+    command -v dolt >/dev/null || skip "dolt CLI not installed"
+    make_project
+    local a
+    a=$(cd "$PROJECT" && bd create --title a --json 2>/dev/null | jq -r .id)
+    ( cd "$PROJECT/.beads/embeddeddolt/$BDT_DB" \
+        && dolt sql -q "UPDATE issues SET is_blocked = 1 WHERE id = '$a'" >/dev/null )
+    apply --yes
+    [[ "$output" == *"uncommitted Dolt changes to issues"* ]]
+}
+
 @test "config-audit: --apply refuses outright when a STOP is present" {
     make_project
     local cfg; cfg="$(cksum < "$PROJECT/.beads/config.yaml")"
