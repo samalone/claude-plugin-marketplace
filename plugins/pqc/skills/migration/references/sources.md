@@ -6,6 +6,21 @@ the top, with the date read.
 
 ---
 
+## Tailscale changelog: v1.106.3 (2026-12-02) and v1.106.4 (2026-12-03)
+
+- **Read:** 2026-12-08, at https://tailscale.com/changelog (reported by
+  vigilant via maintenance; this session re-read it).
+- **Says:**
+  - 1.106.3: "WireGuard handshakes between peers on Tailscale v1.106 or later
+    include ML-KEM-768 (Noise IKhfs)". 1.106.0 to 1.106.2 were release
+    candidates.
+  - 1.106.4: `tailscale status --verbose` shows `hybrid-pq` for a connection
+    using it.
+- **Doesn't say:** anything about the coordination connection, Tailnet Lock,
+  `tailscale cert`, or the operator proxy's certificate key type.
+
+---
+
 ## Cloudflare: *Post-quantum cryptography is still safe* (2026-12-01, revised 2026-12-03) and *Cloudflare will be fully post-quantum in 2027* (2026-12-03)
 
 - **Read:** 2026-12-07, at https://blog.cloudflare.com/pq-is-still-safe and

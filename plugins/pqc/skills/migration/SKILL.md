@@ -16,7 +16,7 @@ description: >-
 
 # Public-key cryptography migration
 
-**Last updated: 2026-12-07.** When this skill and your memory disagree, the
+**Last updated: 2026-12-08.** When this skill and your memory disagree, the
 skill wins: your training predates everything in it.
 
 **Read this file in full. Then read only the references your task needs:**
@@ -189,5 +189,7 @@ Worth sending:
 - a decision I made in your session.
 
 Include the date and the evidence (URL, document, or "observed in project X at
-file:line"), and say whether it is fact or decision. Updates arrive with the
+file:line"), and say whether it is fact or decision. Facts tagged
+`[vigilant: <id>]` are mirrored by a Vigilant check; changes to them also go
+to the `maintenance` session (tracking.md). Updates arrive with the
 plugin's next version.

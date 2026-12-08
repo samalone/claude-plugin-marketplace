@@ -54,14 +54,20 @@ holds.
      `privateKey.rotationPolicy: Always`, which is the default only from 1.18:
      check older installs. *(propercourse, 2026-12-06)*
 65. **P-256 in the certificate chain.** *(Chrome and Mozilla, 2026-12-03; D-9)*
+    Vigilant's TLS probes record the certificate key [vigilant: 79b].
     - **A CA key (intermediate or root) on P-256 is a hard deadline:** Chrome
       shows a full-page warning for such chains from **2027-03-15**. Check
       each served chain, for example with
       `openssl s_client -connect host:443 -showcerts </dev/null` and then
       `openssl x509 -noout -text`, reading each issuer's
       `Public-Key`/`ASN1 OID`.
-    - Issuers reported as using P-256 intermediates include Google Trust
-      Services WE1 (which GTS is replacing), Amazon Trust Services (most of the
+    - **Google Trust Services WE1 and WE2 are P-256 intermediates**
+      (verified on the wire 2026-12-08: givebutter.com chains through WE1,
+      www.google.com through WE2, both under GTS Root R4 (P-384), both valid
+      until 2029-02-20). How Chrome treats Google's own CA after 2027-03-15 is
+      **unknown**: don't assume an exemption, and re-check the chain closer to
+      the date. *(reported by vigilant via maintenance, 2026-12-08)*
+    - Other issuers reported as using P-256 intermediates: Amazon Trust Services (most of the
       affected certificates still valid past the date), some Cloudflare,
       ZeroSSL and Sectigo ECC intermediates. Let's Encrypt's ECDSA
       intermediates are P-384, and its RSA chain is unaffected. [secondary
@@ -81,7 +87,7 @@ holds.
 
 ## B. Outbound TLS (our code as the client)
 
-5. **The app runtime links an old TLS library.** OpenSSL before 3.5 has no
+5. **The app runtime links an old TLS library.** [vigilant: kr9] OpenSSL before 3.5 has no
    ML-KEM. Seen in *(ess-kubernetes)*:
    - PHP images on OpenSSL 3.0;
    - Swift on Linux, where URLSession goes through libcurl and the system
@@ -127,7 +133,7 @@ holds.
      || (v[1]==3 && v[2]>=5))}'`, or the same check against the library the
      runtime actually links (`php -r 'echo OPENSSL_VERSION_TEXT;'`).
      *(drupal6-docker)*
-6. **Go binaries built before Go 1.24** offer only the pre-standard Kyber draft,
+6. **Go binaries built before Go 1.24** [vigilant: kr9] offer only the pre-standard Kyber draft,
    so they fall back to X25519. Distro-packaged Go tools (for example apt's
    `rclone`) are the usual culprits. Install current upstream releases instead.
    *(ess-kubernetes)*
@@ -198,11 +204,20 @@ holds.
     geo-replicas and exports. Re-wrapping doesn't fix copies already taken, so
     move early when the data is long-lived. *(antigen-plus)*
 41. **Plaintext services relying on a VPN or overlay for confidentiality.**
-    WireGuard and Tailscale use X25519 key exchange, so anything sent in the
-    clear inside the tunnel is exposed to harvest-now-decrypt-later. Prefer TLS
-    with the hybrid group inside the tunnel for sensitive traffic, or
-    WireGuard's pre-shared-key option where you control both peers.
-    *(maintenance)*
+    Plain WireGuard uses X25519 key exchange, so anything sent in the clear
+    inside the tunnel is exposed to harvest-now-decrypt-later. Prefer TLS with
+    the hybrid group inside the tunnel for sensitive traffic, or WireGuard's
+    pre-shared-key option where you control both peers. *(maintenance)*
+    - **Tailscale 1.106.3 and later** (2026-12-02) add ML-KEM-768 to the
+      WireGuard handshake between peers (Noise IKhfs). Both peers need 1.106+;
+      the changelog implies this without saying it. From 1.106.4,
+      `tailscale status --verbose` shows `hybrid-pq` (and `--json` reports
+      `"Protocol": "wg-v1-ts-pqh-v1"`) for a connection that uses it: check
+      each peer, including nodes on old clients, subnet routers and exit
+      nodes. [verified 2026-12-08 against the changelog]
+    - Reported but **unverified**: Tailscale's coordination connection,
+      Tailnet Lock and `tailscale cert` stay classical. The changelog says
+      nothing either way. *(maintenance, 2026-12-08)*
 66. **Database connections without TLS at all.** Check, don't assume: the ESS
     production MariaDB reported `have_ssl=DISABLED`, so its in-cluster traffic
     is plaintext. That's a separate finding from PQ key exchange, and comes
@@ -244,6 +259,10 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     them, or move to short-lived `kubectl create token`. Expiry doesn't help
     against a broken signing key, but it ends "a leaked copy works forever".
     *(seen again in maintenance)*
+    - **Cap the lifetime on the client.** LKE's TokenRequest has no
+      server-side maximum (measured), so `kubectl create token` without
+      `--duration`, or a client asking for years, gets what it asks for.
+      *(ess-kubernetes via maintenance, 2026-12-08)*
 12. **A static, never-expiring cluster-admin credential** (for example LKE's
     `lke-admin` kubeconfig). Regenerating it is cleanup, not a fix.
     **Inventory its copies first:**
@@ -277,6 +296,16 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
     support ML-DSA yet. They go on the watch list (a Duet monitor), not the
     project's task list. *(maintenance; seen again in propercourse, where the
     cluster CA and API server certificates had lifetimes of 7+ years)*
+    Vigilant probes cluster API servers' key exchange and certificate
+    [vigilant: f7p].
+67. **A proxy in front of the API server that terminates TLS.** The Tailscale
+    Kubernetes operator's API-server proxy ends kubectl's TLS in the proxy pod
+    and starts a new connection, so bearer tokens are in the clear there, and
+    the client-facing leg uses the proxy's `ts.net` certificate (reported as
+    ECDSA P-256 in Tailscale's PQC docs; **unverified**, and Tailscale's
+    operator docs don't state a key type). Prefer IP-level routing (an app
+    connector or subnet router), which keeps kubectl's TLS end to end to the
+    API server. *(ess-kubernetes, ess-8no.17, via maintenance, 2026-12-08)*
 
 ## E. Keys and signing outside TLS
 
