@@ -153,7 +153,7 @@ BD_MIN=1.3.0
 # The newest release these checks were actually exercised against. Newer is
 # allowed — refusing it would strand the tool on every bd upgrade — but it is
 # reported, because "the parsing still works" is an assumption above this line.
-BD_VERIFIED=1.3.0
+BD_VERIFIED=1.3.4
 
 # ver_lt <a> <b> — 0 (true) when a < b, comparing dot-separated numeric fields.
 # A non-numeric suffix (1.3.0-rc1) degrades to 0 for that field, which orders a
@@ -401,7 +401,14 @@ fi
 # as a child of a nested block, and can end up with BOTH at conflicting values.
 # To YAML these are genuinely different keys — a literal dotted scalar key, and
 # a map — so has() on each is an exact test. Flat wins when both are present,
-# matching bd's own precedence (verified on 1.2.2).
+# matching bd's own precedence (verified on 1.2.2, still so on 1.3.4).
+#
+# Since 1.3.1 (#6578) `bd config set <dotted.key>` always writes the nested
+# form and deletes a flat line for the same key, so a `set` collapses a "both"
+# file to one nested key, and `unset` comments out the nested line rather than
+# uncovering a flat shadow (measured on 1.3.4). Hand edits and other tools can
+# still produce "both", and bd still reads the flat value first, so the check
+# stays.
 #
 # Note: never use yq's `//` to supply a default here. `."export.auto" // "X"`
 # returns "X" for a key that is present and set to `false`, because `//` treats
@@ -431,7 +438,7 @@ check_yaml_key() {   # <dotted.key> <wanted-value> <why-explicit>
     st=$(yaml_state "$key"); pres=${st%%$'\t'*}; val=${st#*$'\t'}
     case "$pres" in
         both)
-            f_fail "config.$key" "AMBIGUOUS — present as both a flat dotted key and a nested child (flat='$val' wins, nested differs or duplicates). Repair to a single representation by hand; \`bd config unset\` removes one layer and can uncover a stale shadow value." ;;
+            f_fail "config.$key" "AMBIGUOUS — present as both a flat dotted key and a nested child (flat='$val' wins, nested differs or duplicates). Repair with \`bd config set $key <value>\`, which on bd 1.3.1+ deletes the flat line and leaves one nested key (or hand-edit to a single form)." ;;
         absent)
             f_fail "config.$key" "not set${why:+ — $why}; want an explicit $want" ;;
         *)
@@ -488,8 +495,9 @@ esac
 # ===========================================================================
 # 5. Remote and durability
 # ===========================================================================
-# `bd dolt show` prints "Remotes: (none)" even when a remote exists (reproduced
-# on 1.3.0 against bd-mode, which has one), and the config key is sync.remote,
+# `bd dolt show` printed "Remotes: (none)" even when a remote existed (reproduced
+# on 1.3.0 against bd-mode, which has one; 1.3.4 lists it correctly in embedded
+# mode, server mode not re-checked), and the config key is sync.remote,
 # so `bd config get sync.git-remote` reporting "not set" is the wrong key rather
 # than a missing remote. `bd dolt remote list` is the authority.
 _rl=$(bd dolt remote list 2>&1) || _rl=""
@@ -563,18 +571,21 @@ else
     f_fail "files.interactions-jsonl" "not gitignored"
 fi
 
-# dolt-server-config.yaml — bd generates it in server mode and does NOT ignore
-# it. Its requiredPatterns list covers five siblings (dolt-server.pid, .log,
-# .lock, .port, .activity) and omits this one, and no existing glob catches it:
-# the name is hyphenated, so `dolt-server.*` misses it, and so do `*.lock` and
-# `daemon.*`. Without the pattern a `git add .` commits machine-local server
+# dolt-server-config.yaml — bd generates it in server mode. Through 1.3.0 bd did
+# not ignore it: requiredPatterns covered five siblings (dolt-server.pid, .log,
+# .lock, .port, .activity) and omitted this one, and no glob catches it (the
+# name is hyphenated, so `dolt-server.*` misses it, and so do `*.lock` and
+# `daemon.*`). bd 1.3.1 (#5978) added it to the template and requiredPatterns,
+# so new workspaces get it and `bd doctor --fix` adds it in server mode, but
+# every workspace initialised earlier still lacks it, and doctor cannot run in
+# embedded mode. Without the pattern a `git add .` commits machine-local server
 # config into a shared repo.
 DSC="$BEADS_DIR/dolt-server-config.yaml"
 _dsc_rel=$(relp "$DSC")
 if is_ignored "$_dsc_rel"; then
     f_ok "gitignore.dolt-server-config" "ignored"
 elif [ "$MODE" = server ] || [ -f "$DSC" ]; then
-    f_fail "gitignore.dolt-server-config" "not ignored — append 'dolt-server-config.yaml' to .beads/.gitignore (bd omits it from its own pattern list)"
+    f_fail "gitignore.dolt-server-config" "not ignored — append 'dolt-server-config.yaml' to .beads/.gitignore (bd before 1.3.1 omitted it from its pattern list)"
 else
     f_info "gitignore.dolt-server-config" "not ignored, but embedded mode and no such file"
 fi
@@ -993,7 +1004,7 @@ apply_one() {
 
     gitignore.dolt-server-config)
         append_line "$BEADS_DIR/.gitignore" 'dolt-server-config.yaml'
-        did "added 'dolt-server-config.yaml' to .beads/.gitignore (bd omits it from its own pattern list)" ;;
+        did "added 'dolt-server-config.yaml' to .beads/.gitignore (bd before 1.3.1 omitted it from its pattern list)" ;;
 
     gitignore.untracked)
         # bd maintains .beads/.gitignore and the project .gitignore from its own

@@ -10,7 +10,7 @@ description: >-
     the right health checks for the storage mode, turns off issues.jsonl
     auto-export, ensures a refs/dolt/data remote over HTTPS rather than SSH,
     turns dolt.auto-push off on every project, fixes the gitignores including
-    the dolt-server-config.yaml pattern bd omits, disables the branch-polluting
+    the dolt-server-config.yaml pattern older bd omitted, disables the branch-polluting
     backup git-push, suppresses the bd 1.3.0 doctor warnings that describe my
     deliberate choices rather than drift, and confirms everything works. Don't wait for me to spell
     out each step — invoke this whenever the task is "get this project's Beads
@@ -66,18 +66,24 @@ For a single-user, single-machine project:
 
 ## Before you touch anything
 
-- **Requires bd 1.3.0 or newer.** Everything below is written against 1.3.0 and
-  verified on it; `scripts/config-audit.sh` refuses to run on anything older
+- **Requires bd 1.3.0 or newer.** Everything below was written against 1.3.0 and
+  re-verified on 1.3.4 (2026-12-08); where 1.3.1–1.3.4 changed a behaviour, the
+  note says so. `scripts/config-audit.sh` refuses to run on anything older
   rather than produce confidently wrong findings. bd is still a fast-moving tool,
   so on a *newer* release confirm a surprising command with `bd <command> --help`
   before acting on it — but there are no longer any 1.1/1.2 carve-outs to reason
-  about, because every machine and project here is on 1.3.0.
+  about, because every machine and project here is on 1.3.0 or newer.
 - **Verify every config change with `bd config get <key>`**, not just the exit
   code of `bd config set` — config routing for some keys has been buggy, and a
   `set` that reports success may not have taken.
-- **Duplicate/ambiguous config lines — still live on 1.3.0, and `bd config get`
-  alone can't detect them.** This is not old-version baggage; the whole sequence
-  reproduces on 1.3.0. `bd config set` writes a setting inconsistently: as a child
+- **Duplicate/ambiguous config lines — `bd config get` alone can't detect
+  them.** *Since 1.3.1 (#6578) `bd config set` itself no longer creates them:*
+  it always writes the nested form and deletes a flat line for the same key, so
+  `set` collapses a "both" file to one nested key, and `unset` comments out the
+  nested line instead of uncovering a shadow (measured on 1.3.4). But hand edits
+  and other tools still produce both forms, `get` still reads the flat one
+  first, and every project configured before 1.3.1 may carry the residue, so the
+  check below stays. The 1.3.0 behaviour, for the record: `bd config set` writes a setting inconsistently: as a child
   of a nested block (`dolt:` → `    auto-push: true`) when no flat line exists,
   and by updating a flat dotted key (`dolt.auto-push: true`) when one does. So a
   setting can end up present in **both** forms at once, with **conflicting
@@ -132,7 +138,8 @@ For a single-user, single-machine project:
     `scripts/config-audit.sh` does all of this for you; see step 0.
 - **Display quirks — don't be fooled into "fixing" a non-problem.** Both
   reproduce on 1.3.0. `bd dolt show` prints `Remotes: (none)` even when a remote
-  exists (verified against `bd-mode`, which has one), and the remote key is
+  exists (verified against `bd-mode`, which has one; 1.3.4 lists the remote
+  correctly in embedded mode, server mode not re-checked), and the remote key is
   `sync.remote` (so `bd config get sync.git-remote` reports "not set in
   config.yaml" — that's the wrong key, not a missing remote). Treat
   `bd dolt remote list` plus a successful `bd dolt push` (and the
@@ -276,6 +283,26 @@ re-verify a surprising finding against `bd <command> --help`, then bump
       case right after I upgrade the `bd` binary.
     - A **non-zero** count means real schema work, and the remote rules below
       apply in full.
+- **Once per workspace, after upgrading to bd 1.3.2 or later: `bd
+  recompute-blocked`.** Migration 0059 (first in 1.3.0) recomputed the stored
+  `is_blocked` flag with a recursive query that the embedded Dolt engine, and
+  Dolt servers before 2.4.0, mis-plan (dolthub/dolt#11886, beads #7037): it
+  drops the `parent-child` edge filter, so blockedness spreads across
+  `relates-to`, `discovered-from` and `tracks` edges, and unblocked beads
+  silently vanish from `bd ready` — and from `bd blocked` too, which skips a
+  flagged bead with no live blocker or parent. Every project here crossed 0059
+  under 1.3.0, so all of them qualify, and no bd release repairs it
+  automatically. The command is idempotent, works in every storage mode
+  (`bd sql` does not work in embedded mode, so there is no read-only probe),
+  reports `rows_corrected`, and commits the result to Dolt; when that count is
+  non-zero, push through the lock
+  (`"<plugin>/scripts/with-sync-lock.sh" bd dolt push`). `config-audit.sh` does
+  not run it — the flag cannot be checked read-only — so ask me once per
+  project rather than assuming it was done.
+- **Never run `bd compact` or `bd flatten` on a clone that adopted migration
+  0062 by `bd dolt pull` or `bd bootstrap`** (beads #7039, unfixed through
+  1.3.4): those clones have an empty `events` table, and the upstream restore
+  reads the Dolt history that both commands rewrite.
     - Note that `bd migrate schema` (the DDL subcommand) takes **no**
       `--dry-run` flag; `bd migrate --inspect` is the inspection path.
 - If a *real* (non-zero-count) migration is pending:
@@ -492,9 +519,12 @@ Set each, then confirm with `bd config get`:
       Note `--fix` alone declines non-interactively and tells you to pass
       `--yes`. It also rewrites the PROJECT `.gitignore`, a tracked file — fine
       inside a deliberate audit, but say so in the report.
-    - **Then append `dolt-server-config.yaml` to `.beads/.gitignore` myself.**
+    - **Then make sure `dolt-server-config.yaml` is in `.beads/.gitignore`.**
       bd generates this file in server mode (machine-local: `log_level`,
-      `listener.host`) and does NOT ignore it. Its `requiredPatterns` lists five
+      `listener.host`). bd 1.3.1 (#5978) finally added it to its template and
+      `requiredPatterns`, so a workspace initialised since then has it and
+      `bd doctor --fix` adds it in server mode; everything initialised earlier
+      lacks it, and on 1.3.0 bd did NOT ignore it. Its `requiredPatterns` lists five
       siblings — `dolt-server.pid`, `.log`, `.lock`, `.port`, `.activity` — and
       omits this one, and no existing glob catches it (the name is
       `dolt-server-config.yaml`, hyphen not dot, so `dolt-server.*` misses it;
@@ -507,7 +537,8 @@ Set each, then confirm with `bd config get`:
     - **Embedded mode → do it all by hand; there is NO bd mechanism.** Verified
       on 1.3.0: `bd doctor` is still unsupported in embedded mode, and — the
       trap — it prints "not yet supported in embedded mode" and **exits 0**, so
-      a script checking `$?` concludes the fix ran when nothing happened. And
+      a script checking `$?` concludes the fix ran when nothing happened
+      (still true on 1.3.4). And
       `bd init` is NOT safe to re-run despite doctor's own advice saying so: it
       fails with "Found existing Dolt database" and tops up nothing (measured:
       81 gitignore lines before and after). So on an embedded project, compare
