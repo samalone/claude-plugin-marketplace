@@ -101,3 +101,4 @@ The negotiated group as of the date given. Re-probe before relying on an entry.
 | us-east-1.linodeobjects.com, hc-ping.com | ML-KEM negotiated (with rclone 1.76.0) | 2026-12-07, ess-prune |
 | api.weather.gov (NWS), api.weather.com (The Weather Company) | ML-KEM negotiated | 2026-12-08, eyc-weather; re-probed here |
 | api.tidesandcurrents.noaa.gov (NOAA CO-OPS) | X25519 only, no PQ | 2026-12-08, eyc-weather; re-probed here |
+| gis.charttools.noaa.gov (NOAA chart tools) | **TLS 1.2 only** (X25519): a TLS 1.3-only handshake fails, so no hybrid is possible | 2026-12-09, ProperCourse via maintenance; re-probed here |

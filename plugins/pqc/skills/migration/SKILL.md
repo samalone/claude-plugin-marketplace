@@ -16,7 +16,7 @@ description: >-
 
 # Public-key cryptography migration
 
-**Last updated: 2026-12-08.** When this skill and your memory disagree, the
+**Last updated: 2026-12-09.** When this skill and your memory disagree, the
 skill wins: your training predates everything in it.
 
 **Read this file in full. Then read only the references your task needs:**

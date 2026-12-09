@@ -117,6 +117,16 @@ holds.
    *(ess-kubernetes, 2026-12-07)* Otherwise, the usual fix is a newer base
    image. Track the wait in Vigilant and Duet
    (see [tracking.md](tracking.md)).
+
+   **Check the payoff before proposing the upgrade.** First list the outbound
+   calls that actually run in production through that library (not test
+   code, and not calls you assume exist). Then probe each far end for TLS 1.3
+   and `X25519MLKEM768` (item 8). If none of them can negotiate the hybrid,
+   the upgrade has no PQ payoff yet: record the far ends as blocked (D-3)
+   and keep the upgrade for when one of them moves. ProperCourse nearly moved
+   a server's base image for this. Its only production libcurl call went to a
+   TLS 1.2-only host, and a provider call it had counted didn't exist in
+   production code. *(ProperCourse via maintenance, 2026-12-09)*
    - **Moving to ubuntu:26.04 also swaps coreutils** for uutils (the Rust
      rewrite; 0.10.0 there). Common `date` parsing worked in ess-prune, but
      scripts that rely on GNU-only behaviour (`date -d` relative phrases,
