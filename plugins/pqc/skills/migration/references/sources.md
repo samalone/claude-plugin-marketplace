@@ -123,7 +123,40 @@ the top, with the date read.
     (draft-ietf-plants-merkle-tree-certs). Chrome will support them, with CA
     availability "very early next year".
 - **Doesn't say:** that P-256 is broken, whether existing certificates are
-  grandfathered, or anything about P-256 in key exchange or WebAuthn.
+  grandfathered (the Root Program notice below says they aren't), or
+  anything about P-256 in key exchange or WebAuthn.
+
+## Chrome Root Program: *Chrome will soon block certificate chains that include P-256 CA keys* (2026-12-03)
+
+- **Read:** 2026-12-09. https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
+  (Chrome Root Program, to the CCADB public list)
+- **Says:**
+  - From **00:00 UTC on 2027-03-15**, Chrome plans to block TLS server
+    certificates whose chain includes a CA certificate with a P-256 key,
+    enforced in **Chrome 164** and later. This "covers roots and subordinate
+    CAs (including cross-certificates)".
+  - **No grandfathering:** "The change applies to all certificates,
+    regardless of when they were issued or when they expire." So "a 90-day
+    certificate issued from a P-256 CA on or after December 15, 2026 will
+    still be valid on March 15, 2027, and will stop working in Chrome before
+    it expires."
+  - **Leaf keys are excluded for now:** "Subscriber keys are not affected at
+    this time." A P-256 leaf works as long as no CA certificate in its chain
+    uses P-256.
+  - **The date may move earlier:** Chrome may move it, or restrict more
+    algorithms or key sizes, "including for subscriber certificates", and
+    "with less notice than we would normally give".
+  - Scale as of 2026-12-02: about 330 subordinate CA certificates and 3
+    roots, run by 8 CA owners, covering about 25% of unexpired TLS
+    certificates Chrome trusts. More than 99% of those certificates were due
+    to expire before the date.
+  - For replacement **CA** keys it *recommends*, in line with CNSA 1.0,
+    P-384 or RSA of at least 3072 bits. That is a recommendation, not a
+    requirement. RSA-2048 CAs (for example Let's Encrypt YR1/YR2) are not
+    affected, and "no other key types or sizes are impacted at this time".
+- **Doesn't say:** which CAs or roots are affected (none are named, so not
+  Google Trust Services WE1/WE2 either), or anything about other browsers or
+  OS trust stores.
 
 ## Mozilla: *Accelerating our post-quantum transition* (2026-12-03)
 

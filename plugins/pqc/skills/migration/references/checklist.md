@@ -55,9 +55,13 @@ holds.
      check older installs. *(propercourse, 2026-12-06)*
 65. **P-256 in the certificate chain.** *(Chrome and Mozilla, 2026-12-03; D-9)*
     Vigilant's TLS probes record the certificate key [vigilant: 79b].
-    - **A CA key (intermediate or root) on P-256 is a hard deadline:** Chrome
-      shows a full-page warning for such chains from **2027-03-15**. Check
-      each served chain, for example with
+    - **A CA key (intermediate, root or cross-certificate) on P-256 is a hard
+      deadline:** Chrome 164+ blocks such chains from **00:00 UTC on
+      2027-03-15**, and **nothing is grandfathered**: a certificate issued
+      before the date stops working on it. A 90-day certificate from a P-256
+      CA issued on or after **2026-12-15** fails before it expires. Chrome
+      says the date may move earlier with less notice than usual (sources.md,
+      Chrome Root Program notice). Check each served chain, for example with
       `openssl s_client -connect host:443 -showcerts </dev/null` and then
       `openssl x509 -noout -text`, reading each issuer's
       `Public-Key`/`ASN1 OID`.
@@ -72,8 +76,13 @@ holds.
       ZeroSSL and Sectigo ECC intermediates. Let's Encrypt's ECDSA
       intermediates are P-384, and its RSA chain is unaffected. [secondary
       reports, 2026-12-04..06; verify the actual chain]
-    - **A P-256 leaf key** under an RSA or P-384 CA keeps working. Per D-9,
-      change it at the next renewal if that's cheap: P-384 or RSA. Defaults
+    - **Replacing a P-256 CA:** Chrome *recommends* P-384 or RSA-3072+ for
+      the new CA key (CNSA 1.0). It's a recommendation, not a requirement, and
+      RSA-2048 chains such as Let's Encrypt YR1/YR2 are unaffected.
+    - **A P-256 leaf key** under an RSA or P-384 CA keeps working "at this
+      time". Chrome has reserved the right to restrict subscriber keys too, at
+      short notice. Per D-9, change it at the next renewal if that's cheap:
+      P-384 or RSA. Defaults
       to check:
       - cert-manager `privateKey.algorithm: ECDSA` without a `size` (256);
       - Caddy, whose default is a P-256 key;

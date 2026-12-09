@@ -54,7 +54,9 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
   companies pulled their own migrations in to **the first half of 2027**.
 - **2026-12-03, browsers:**
   - **Chrome will stop trusting CA keys that use ECDSA P-256 from
-    2027-03-15.** Sites whose chain includes one get a full-page warning. A
+    2027-03-15** (Chrome 164). Sites whose chain includes one get a
+    full-page warning, **whenever the certificate was issued**: nothing is
+    grandfathered, and Chrome says the date may move earlier. A
     P-256 *leaf* key under an RSA or P-384 CA keeps working, but Google
     encourages moving server keys off P-256 too.
   - **Mozilla** calls P-256 "weaker" and will coordinate with the few CAs that
