@@ -61,7 +61,13 @@ holds.
       before the date stops working on it. A 90-day certificate from a P-256
       CA issued on or after **2026-12-15** fails before it expires. Chrome
       says the date may move earlier with less notice than usual (sources.md,
-      Chrome Root Program notice). Check each served chain, for example with
+      Chrome Root Program notice). **Windows is earlier for roots:** Microsoft
+      removes trust in P-256 *roots* from the Windows root store on
+      **2027-02-23**, which reaches every client on that store (SChannel,
+      .NET, WinHTTP), not just browsers. What Windows does with a P-256
+      intermediate under another root isn't stated. Edge and WebView2 follow
+      Chrome's rule and date (sources.md, Microsoft). Check each served
+      chain, for example with
       `openssl s_client -connect host:443 -showcerts </dev/null` and then
       `openssl x509 -noout -text`, reading each issuer's
       `Public-Key`/`ASN1 OID`.

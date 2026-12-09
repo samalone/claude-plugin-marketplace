@@ -62,7 +62,12 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
   - **Mozilla** calls P-256 "weaker" and will coordinate with the few CAs that
     use it, with no date yet. When the hybrid isn't available, Firefox will
     rank P-384 ahead of X25519 and P-256.
-  - Neither browser says what was broken.
+  - **Microsoft (2026-12-04)** removes trust in ECDSA P-256 **root**
+    certificates **in Windows on 2027-02-23**, three weeks before Chrome.
+    That reaches every client using the Windows root store, not just
+    browsers. **Edge** (and WebView2 apps) stops trusting any chain with a
+    P-256 CA key from 2027-03-15, matching Chrome.
+  - None of them says what was broken.
 - **Dates:** NIST IR 8547 (October 2026) deprecates RSA, ECDSA, EdDSA and
   classical DH after 2030 and disallows them after 2035. On 2026-12-03 NIST was
   reported, but not confirmed, to be preparing a "more aggressive" timeline.
@@ -105,8 +110,8 @@ reasoning lives.
 **Deadlines (D-6):** hybrid key exchange on everything we control by
 **2027-03-31**; everything else we control by **2027-06-30**. Vendor-blocked
 items have no date and are tracked instead. **Exception:** any P-256 CA key in a
-public TLS chain we serve must be gone before Chrome's **2027-03-15** cutoff
-(checklist item 65).
+public TLS chain we serve must be gone before Chrome's **2027-03-15** cutoff,
+and a P-256 **root** before Windows's **2027-02-23** (checklist item 65).
 
 This is the NIST-default baseline. CNSA 2.0 (ML-KEM-1024, ML-DSA-87, AES-256,
 SHA-384) is stricter and binds only National Security Systems. If a project

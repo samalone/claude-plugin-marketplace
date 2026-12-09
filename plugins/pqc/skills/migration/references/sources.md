@@ -158,6 +158,32 @@ the top, with the date read.
   Google Trust Services WE1/WE2 either), or anything about other browsers or
   OS trust stores.
 
+## Microsoft: Trusted Root Program announcement and Edge blog (2026-12-04)
+
+- **Read:** 2026-12-09.
+  - https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md
+    ("Microsoft to Remove Trust in ECDSA P-256 Root Certificates", under
+    December 4, 2026)
+  - https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/
+    (Microsoft Edge Dev Blog)
+- **Says:**
+  - "Microsoft will remove trust in ECDSA P-256 root certificates in the
+    Microsoft Trusted Root Program." **Windows: 2027-02-23.** Edge:
+    2027-03-15. Other Microsoft products: "being evaluated, with additional
+    details to follow."
+  - Edge: "By March 15, 2027, Edge will stop trusting any site certificate
+    that chains to a CA with an ECDSA P-256 key", and "these changes also
+    apply to apps using Microsoft WebView2." A site needs "a replacement
+    certificate whose chain has no ECDSA P-256 CA keys."
+- **Doesn't say:** whether Windows also stops trusting P-256
+  *intermediates* under a non-P-256 root (the announcement says only
+  "root certificates"); the mechanism (removal from the CTL, disabling, or a
+  date limit); whether existing certificates under those roots keep working
+  in Windows; or which roots are affected. Microsoft names none. Secondary
+  coverage names Amazon Root CA 3, GlobalSign ECC Root CA - R4 and e-Szigno
+  Root CA 2017 from its own CCADB audit [unverified]. Microsoft Learn's
+  trusted-root release notes had no entry as of 2026-12-09.
+
 ## Mozilla: *Accelerating our post-quantum transition* (2026-12-03)
 
 - **Read:** 2026-12-07. https://blog.mozilla.org/en/mozilla/post-quantum-transition/
