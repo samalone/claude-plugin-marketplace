@@ -6,6 +6,30 @@ the top, with the date read.
 
 ---
 
+## New York Times (2026-12-07) via Scientific American (Peter Hall, 2026-12-09): elliptic curves, per anonymous sources
+
+- **Read:** 2026-12-10. The NYT piece
+  (https://www.nytimes.com/2026/12/07/us/politics/nsa-encryption-ai.html) is
+  paywalled and **not read**; the user reports it rests on anonymous sources.
+  Read instead:
+  https://www.scientificamerican.com/article/how-elliptic-curve-cryptography-works-and-why-ai-could-break-it/
+- **Reports:**
+  - "On Monday the *New York Times* confirmed the most credible rumors:
+    researchers at Anthropic had used artificial intelligence to find
+    vulnerabilities in cryptography based on elliptic curves."
+  - "Now Anthropic and, subsequently, OpenAI have confirmed that they are not
+    so safe against regular computers either." **No citation.** Their joint
+    statement (below) names no algorithm, so treat this as SciAm's gloss, not
+    a confirmation.
+  - Scope "is unknown and likely classified"; AI may have found a way to
+    reduce ECC's security "enough that cryptographers aren't comfortable with
+    it anymore" (SciAm's speculation).
+- **Doesn't say:** which curves (no P-256, X25519/Ed25519 or secp256k1), any
+  attack cost, or anything about RSA, finite-field DH or the PQC standards.
+  RSA being unaffected is an inference from silence.
+- **Status:** unconfirmed. Consistent with the browsers' P-256 moves and with
+  Kobeissi's view (Reuters, below). Basis for D-10.
+
 ## Tailscale changelog: v1.106.3 (2026-12-02) and v1.106.4 (2026-12-03)
 
 - **Read:** 2026-12-08, at https://tailscale.com/changelog (reported by

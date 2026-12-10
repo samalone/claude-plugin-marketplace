@@ -16,7 +16,7 @@ description: >-
 
 # Public-key cryptography migration
 
-**Last updated: 2026-12-09.** When this skill and your memory disagree, the
+**Last updated: 2026-12-10.** When this skill and your memory disagree, the
 skill wins: your training predates everything in it.
 
 **Read this file in full. Then read only the references your task needs:**
@@ -68,6 +68,10 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
     browsers. **Edge** (and WebView2 apps) stops trusting any chain with a
     P-256 CA key from 2027-03-15, matching Chrome.
   - None of them says what was broken.
+- **2026-12-07, unconfirmed:** the New York Times reported, from anonymous
+  sources, that **elliptic-curve** cryptography is the weakened family
+  (Scientific American repeated it on 12-09). No official source has named a
+  family, and nothing reported mentions RSA (sources.md).
 - **Dates:** NIST IR 8547 (October 2026) deprecates RSA, ECDSA, EdDSA and
   classical DH after 2030 and disallows them after 2035. On 2026-12-03 NIST was
   reported, but not confirmed, to be preparing a "more aggressive" timeline.
@@ -77,9 +81,12 @@ What follows from that:
 
 - **No one has officially said which algorithms are affected.** Treat **all**
   classical public-key cryptography as suspect: RSA, finite-field DH, and every
-  elliptic-curve scheme. Swapping RSA for Ed25519, or one curve for another, is
-  a coin flip, not a fix. Hybrids that pair a PQC algorithm with a classical
-  one hedge both.
+  elliptic-curve scheme. Hybrids that pair a PQC algorithm with a classical
+  one hedge both. Don't migrate existing keys from one classical algorithm to
+  another on the strength of a report.
+- **Elliptic curves are the reported suspect,** so a **new** classical
+  signing stopgap leans to RSA-3072+ (D-10). That covers signatures and
+  certificates only: for key exchange the answer is the hybrid, never RSA.
 - **P-256 is the exception:** both browser vendors single it out, and experts
   quoted by Reuters suspect it. Avoid it in new work (D-9). The Chrome date is
   a hard external deadline for any P-256 **CA** key in a chain we serve.
@@ -103,7 +110,7 @@ reasoning lives.
 | Key exchange (TLS, SSH, HPKE, VPN) | Hybrid **X25519 + ML-KEM-768**: `X25519MLKEM768` in TLS (RFC 10024, **TLS 1.3 only**), `mlkem768x25519-sha256` in SSH (D-1) |
 | Signatures, including software and release signing | **ML-DSA-65** (D-1). Hybrid only where a standard hybrid exists, such as OpenSSH's `ssh-mldsa44-ed25519`. Elsewhere, ML-DSA alone in a parallel chain beside the classical one; no composite certificates (D-7) |
 | Roots of trust, firmware, verifiers that can't be updated | Hash-based: **LMS or XMSS** (single-tree) when the signing state can live in an HSM; otherwise **SLH-DSA**. Top priority |
-| A classical stopgap where PQC is impossible today | The **platform's mainstream default** (Ed25519/X25519, the CA's default), built for agility, **but never P-256 in new work**: use Ed25519/X25519, P-384 or RSA-3072+ (D-4, D-9). ES256 only where the platform forces it (passkeys, App Attest, Secure Enclave before OS 26, StrongBox), and only when the key is actually generated there: a software or iCloud-synced P-256 key is never forced (D-9). Otherwise **don't** swap one classical algorithm for another on speculation |
+| A classical stopgap where PQC is impossible today | Built for agility. Signatures, certificates and key pairs: **RSA-3072+** where the platform supports it well, else P-384 or Ed25519; **never P-256 or RSA-2048 in new work** (D-4, D-9, D-10). Key exchange: X25519 alone only as the fallback beside the hybrid (D-5). ES256 only where the platform forces it (passkeys, App Attest, Secure Enclave before OS 26, StrongBox), and only when the key is actually generated there: a software or iCloud-synced P-256 key is never forced (D-9). Otherwise **don't** swap one classical algorithm for another on speculation |
 | Classical fallbacks in TLS | Where we control every client: require TLS 1.3 and hybrid-only once verified. Public endpoints: keep an X25519 fallback, log version and group, decide per endpoint (D-5) |
 | Symmetric and hashing | **AES-256** (or ChaCha20-Poly1305) for new code; don't churn existing AES-128 (D-8) |
 
@@ -146,8 +153,9 @@ edit:
    - build in **crypto agility**: algorithm identifiers stored alongside keys
      and signatures, and room for PQC sizes (ML-DSA-65: 1,952-byte keys and
      3,309-byte signatures; ML-KEM-768: 1,088-byte ciphertexts);
-   - use the platform's mainstream default (D-4), never P-256 (D-9), and
-     tell me it's a stopgap;
+   - for signatures and certificates, RSA-3072+ where the platform supports
+     it well, else P-384 or Ed25519 (D-10); never P-256 (D-9); tell me it's
+     a stopgap;
    - get the blocker tracked ([tracking.md](references/tracking.md)).
 3. **If the code signs or verifies, follow
    [signing-rules.md](references/signing-rules.md).** The core rules:

@@ -6,6 +6,48 @@ D-n**; don't delete it.
 
 ---
 
+## D-10 · 2026-12-10 · New classical signing stopgaps lean to RSA-3072+ (amends D-4, D-9)
+
+The New York Times reported on 2026-12-07, from anonymous sources, that
+elliptic-curve cryptography is the family the AI findings weakened
+(sources.md). That is **unconfirmed**: no official source names a family. It
+is enough to tilt new work, not to migrate existing keys.
+
+- **New work** that needs a classical signature, certificate or key pair as a
+  stopgap uses **RSA-3072 or larger** where the platform supports it well:
+  RS256/PS256 JWTs, `rsa-sha2-512` SSH keys, RSA-3072 ACME and CA keys, RSA
+  release-signing keys. RSA-2048 is never new work: it is 112-bit, and NIST
+  disallows it after 2030.
+- Where RSA is unavailable or awkward on the platform, Ed25519 or P-384 still
+  do, as D-4 allows; P-384 is the better of the two under this report, having
+  more margin. Platform-forced ES256 (D-9) is unchanged.
+- **ACME leaf keys** with an ECDSA key move to RSA-3072 at the next renewal
+  where that's cheap (a config line in cert-manager, Caddy, certbot or lego).
+  Existing RSA-2048 leaves stay as they are.
+- **Everything else that exists stays put:** Ed25519 or ECDSA signing keys,
+  SSH host and user keys, DKIM keys and CA keys are inventoried and wait for
+  PQC. D-4's "no swapping on speculation" still holds for them.
+- **Key exchange doesn't change.** TLS 1.3 has no RSA key exchange; TLS 1.2
+  static-RSA key transport gives up forward secrecy and is never acceptable;
+  FFDHE groups have almost no client support. The hybrid is the only escape
+  from ECDH, and it is safe if the report is true, because ML-KEM carries it.
+  If anything, the report makes classical-only ECDHE (harvest now, decrypt
+  later) more urgent to replace with the hybrid, not with RSA.
+
+**Why:** the bet is asymmetric. RSA-3072 in new work costs bigger keys and
+signatures and slower signing, and is wrong only if RSA is also weakened,
+which no report claims. Ed25519 is wrong if the report is right. It also fits
+what is already known: browsers singled out P-256 and Firefox ranks P-384
+ahead of X25519, which is what a general speedup against the elliptic-curve
+discrete log, shaving bits off every curve, would produce. Under that model
+Ed25519 and X25519 (about 128-bit, like P-256) are as exposed as P-256. The
+source is still anonymous, so existing keys don't move.
+
+**Revisit when:** an official source names or rules out the family, RSA is
+reported affected, or NIST publishes revised dates.
+
+---
+
 ## D-9 · 2026-12-07 · No P-256 in new work (amends D-4)
 
 D-4 stands, but its stopgap list loses ES256 and P-256:
@@ -41,7 +83,8 @@ D-4 stands, but its stopgap list loses ES256 and P-256:
     StrongBox key is forced [verified 2026-12-08, Android Keystore docs]. A
     TEE-backed AndroidKeyStore key on Android 13+ may also offer Ed25519
     [unverified]. No Android Keystore documentation mentions ML-DSA.
-- Moving from RSA or Ed25519 to anything else is still out (D-4).
+- Moving from RSA or Ed25519 to anything else is still out (D-4), except
+  ECDSA ACME leaf keys moving to RSA-3072 at renewal (D-10).
 
 **Why:** on 2026-12-03 Chrome announced it would distrust P-256 CA keys and
 encouraged moving server keys off P-256, and Mozilla called P-256 "weaker" and
@@ -104,7 +147,8 @@ old clients we can't upgrade. The logging step comes from ess-kubernetes.
 
 ## D-4 · 2026-12-06 · Classical stopgap: the platform default, built for agility
 
-*Amended by D-9: no P-256 in new work.*
+*Amended by D-9: no P-256 in new work. Amended by D-10: new classical
+signing stopgaps prefer RSA-3072+.*
 
 When new code has to use classical public-key crypto because no PQC option
 exists yet (JWT libraries without ML-DSA, passkeys, public TLS certificates):

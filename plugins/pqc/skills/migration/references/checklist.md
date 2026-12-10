@@ -48,7 +48,9 @@ holds.
      Short-lived ACME certificates make a later switch quick.
      *(ess-kubernetes)*
    - **Don't switch RSA to ECDSA, or ECDSA to RSA, on speculation** (D-4).
-     The exception is P-256: see item 65.
+     The exceptions: P-256 (item 65), and an ECDSA ACME leaf key, which moves
+     to RSA-3072 at its next renewal where that's cheap (D-10). A **new**
+     certificate is RSA-3072+ (D-10).
    - **Make sure renewal also rotates the private key**, so a key that is ever
      recovered ages out at the next renewal. In cert-manager that is
      `privateKey.rotationPolicy: Always`, which is the default only from 1.18:
@@ -87,8 +89,8 @@ holds.
       RSA-2048 chains such as Let's Encrypt YR1/YR2 are unaffected.
     - **A P-256 leaf key** under an RSA or P-384 CA keeps working "at this
       time". Chrome has reserved the right to restrict subscriber keys too, at
-      short notice. Per D-9, change it at the next renewal if that's cheap:
-      P-384 or RSA. Defaults
+      short notice. Per D-9 and D-10, change it at the next renewal if
+      that's cheap: RSA-3072, or P-384 where RSA isn't practical. Defaults
       to check:
       - cert-manager `privateKey.algorithm: ECDSA` without a `size` (256);
       - Caddy, whose default is a P-256 key;
