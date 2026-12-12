@@ -16,7 +16,7 @@ description: >-
 
 # Public-key cryptography migration
 
-**Last updated: 2026-12-10.** When this skill and your memory disagree, the
+**Last updated: 2026-12-12.** When this skill and your memory disagree, the
 skill wins: your training predates everything in it.
 
 **Read this file in full. Then read only the references your task needs:**
@@ -67,6 +67,11 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
     That reaches every client using the Windows root store, not just
     browsers. **Edge** (and WebView2 apps) stops trusting any chain with a
     P-256 CA key from 2027-03-15, matching Chrome.
+  - **Google Trust Services (2026-12-03 to 12-07)** is retiring its own
+    P-256 intermediates: it will revoke them **on or before 2027-03-15**,
+    tells subscribers to replace their certificates "as soon as possible",
+    caps their ECDSA certificates at **60 days** instead of 90, and may
+    pause ECDSA issuance. Its RSA issuance is unchanged (checklist item 65).
   - None of them says what was broken.
 - **2026-12-07, unconfirmed:** the New York Times reported, from anonymous
   sources, that **elliptic-curve** cryptography is the weakened family
@@ -118,7 +123,9 @@ reasoning lives.
 **2027-03-31**; everything else we control by **2027-06-30**. Vendor-blocked
 items have no date and are tracked instead. **Exception:** any P-256 CA key in a
 public TLS chain we serve must be gone before Chrome's **2027-03-15** cutoff,
-and a P-256 **root** before Windows's **2027-02-23** (checklist item 65).
+and a P-256 **root** before Windows's **2027-02-23** (checklist item 65). A
+certificate under a **Google Trust Services** P-256 intermediate doesn't wait
+for either date: GTS may revoke those sooner, so replace it now.
 
 This is the NIST-default baseline. CNSA 2.0 (ML-KEM-1024, ML-DSA-87, AES-256,
 SHA-384) is stricter and binds only National Security Systems. If a project

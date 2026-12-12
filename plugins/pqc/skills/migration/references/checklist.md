@@ -76,9 +76,37 @@ holds.
     - **Google Trust Services WE1 and WE2 are P-256 intermediates**
       (verified on the wire 2026-12-08: givebutter.com chains through WE1,
       www.google.com through WE2, both under GTS Root R4 (P-384), both valid
-      until 2029-02-20). How Chrome treats Google's own CA after 2027-03-15 is
-      **unknown**: don't assume an exemption, and re-check the chain closer to
-      the date. *(reported by vigilant via maintenance, 2026-12-08)*
+      until 2029-02-20). *(reported by vigilant via maintenance, 2026-12-08)*
+      **Google gets no exemption: GTS is retiring them itself.** Its notices
+      name no intermediate, but cover every GTS P-256 one (sources.md, Google
+      Trust Services). *(via Duet, 2026-12-12)*
+      - **Replace the certificate now, not at its renewal.** GTS "will revoke
+        all P-256 intermediates on or before March 15, 2027", and elsewhere
+        says "in the near future", so they can go before Chrome's date.
+        Subscribers "should replace them as soon as possible". GTS doesn't
+        say which clients reject a certificate once its intermediate is
+        revoked: treat the revocation as the day it stops working.
+      - **Their ECDSA certificates are capped at 60 days, not 90,** due
+        "before December 12, 2026". An ACME order that asks for more than
+        60 days is rejected, so remove any explicit 90-day request (in
+        cert-manager, `duration` reaches the CA only with the issuer's
+        `enableDurationFeature` [model]). A renewal timer sized for 90-day
+        certificates, such as a fixed 60 days, now fires at expiry: renew
+        from the certificate's real validity, with ARI or at about day 40.
+        Not seen on the wire yet: on 2026-12-12 givebutter.com's WE1
+        certificate, issued 2026-12-07, still ran 90 days.
+      - **The way off is an RSA-3072 leaf key** (D-10). GTS's RSA issuance
+        and lifetimes are unchanged, its RSA intermediates are 2048-bit,
+        which Chrome's rule doesn't touch, and it issues for 3072- and
+        4096-bit leaf keys. An ECDSA key keeps getting a P-256 intermediate
+        [model: GTS picks the intermediate by leaf key type], and GTS gives
+        no date for a P-384 one.
+      - **GTS "may temporarily stop ECDSA issuance"** until its P-384+
+        intermediates exist. A setup that can only request ECDSA from GTS
+        may then fail to renew at all.
+      - Where a platform gets the GTS certificate for you, such as a CDN or a
+        managed load balancer [model], you can't change the key type: check
+        the served chain, and ask the provider what it will do and when.
     - Other issuers reported as using P-256 intermediates: Amazon Trust Services (most of the
       affected certificates still valid past the date), some Cloudflare,
       ZeroSSL and Sectigo ECC intermediates. Let's Encrypt's ECDSA

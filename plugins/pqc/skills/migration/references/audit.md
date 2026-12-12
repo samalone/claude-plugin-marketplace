@@ -115,7 +115,9 @@ regulated software with long data retention (checklist 62): both change slowly
 and hold data for a long time.
 
 **A P-256 CA key in a served chain (checklist 65) has a hard date:** it must
-be replaced before Chrome's 2027-03-15 cutoff, whatever its tier.
+be replaced before Chrome's 2027-03-15 cutoff, whatever its tier. Under a
+Google Trust Services P-256 intermediate, replace it now: GTS will revoke
+those on or before that date, and hasn't said how much before.
 
 1. **TLS** (action 2): move to 1.3 and enable `X25519MLKEM768`, listing the
    groups explicitly. Remove weak curves and DH groups. Where 1.3 is

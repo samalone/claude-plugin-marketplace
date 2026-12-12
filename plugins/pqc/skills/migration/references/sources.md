@@ -179,8 +179,59 @@ the top, with the date read.
     requirement. RSA-2048 CAs (for example Let's Encrypt YR1/YR2) are not
     affected, and "no other key types or sizes are impacted at this time".
 - **Doesn't say:** which CAs or roots are affected (none are named, so not
-  Google Trust Services WE1/WE2 either), or anything about other browsers or
-  OS trust stores.
+  Google Trust Services WE1/WE2 either; GTS has since said it is retiring
+  its P-256 intermediates, below), or anything about other browsers or OS
+  trust stores.
+
+## Google Trust Services: three notices on its P-256 intermediates (2026-12-03 to 12-07)
+
+- **Read:** 2026-12-12, after Duet reported the third. All under
+  https://developers.google.com/public-key-infrastructure/updates/
+  - `december2026-issuing-ca-defaults` ("Issuing CA Defaults and
+    Cryptographic Updates", 2026-12-03, updated 2026-12-07)
+  - `december2026-ecdsa-intermediate-revocation` ("ECDSA P-256 Intermediate
+    CA Revocation", 2026-12-04; read in its `.md.txt` form)
+  - `december2026-ecdsa-certificate-lifetime` ("Certificate Lifetime
+    Reduction for ECDSA P-256 Intermediates", 2026-12-07)
+- **Says:**
+  - **Revocation:** "GTS will revoke all P-256 intermediates on or before
+    March 15, 2027." The revocation notice gives no date: GTS "plans to
+    revoke" them "in the near future". "Subscribers with certificates
+    issued by these intermediates should replace them as soon as possible."
+    The revocation "applies to the ECDSA P-256 intermediates only."
+  - **Lifetime:** "Before December 12, 2026", GTS "will shorten the maximum
+    and default lifetime for ECDSA certificates issued by its NIST P-256
+    intermediate Certificate Authorities (CAs) from 90 days to 60 days."
+    It "will reject ACME orders for these certificates that explicitly
+    request a validity period longer than 60 days." "Lifetimes for RSA
+    certificates are unchanged."
+  - **Renewal:** use "ACME Renewal Information (ARI) where supported, or
+    renew at roughly two-thirds of the certificate lifetime (around 40 days
+    for a 60-day certificate)". Clients should "accept both RSA and ECDSA
+    certificate chains" and not pin intermediates.
+  - **ECDSA issuance may stop:** "GTS may temporarily stop ECDSA issuance
+    before new ECDSA intermediates with NIST P-384 or higher keys have been
+    deployed." Subscribers who want ECDSA afterwards should check that
+    their servers, clients and ACME automation handle P-384 and P-521
+    chains and keys.
+  - **RSA:** "GTS's current RSA issuing intermediates use 2048-bit keys."
+    "No changes to RSA issuing CAs or RSA issuance are planned
+    immediately." Subscribers "can already request 3072-bit or 4096-bit
+    keys."
+  - **Merkle Tree Certificates:** a test endpoint is planned for January
+    2027, with production "following soon after".
+  - The only reasons given are "evolving cryptographic guidance" and the
+    "transition away from NIST P-256 intermediate CAs".
+- **Doesn't say:** which intermediates (none are named; WE1 and WE2 are
+  P-256 by our own check, checklist item 65); a revocation date earlier
+  than the limit; which clients reject a certificate once its intermediate
+  is revoked; when the P-384+ intermediates arrive or what they are called;
+  that the 60-day cap has taken effect (the notice is in the future tense);
+  or anything about Chrome's rule, Microsoft, or certificates Google
+  obtains for customers of its own products.
+- **On the wire, 2026-12-12:** givebutter.com (WE1, issued 2026-12-07) and
+  www.google.com (WE2, issued 2026-11-30) both carry certificates issued
+  before the cap was due, running 90 and 84 days. Neither shows the cap yet.
 
 ## Microsoft: Trusted Root Program announcement and Edge blog (2026-12-04)
 
