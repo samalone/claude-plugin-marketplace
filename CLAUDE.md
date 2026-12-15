@@ -113,8 +113,10 @@ bats test/                                    # ~9 min (see note below)
 
 **The suite is slow, and the cost is per-test by design.** 43 of the 62 tests
 call `make_project`, which runs a real `bd init` with a Dolt database, and 12
-use `--ready`, which also pushes to a bare origin. (`bd-sync.bats` is the
-exception: it stubs `bd`, and runs in seconds.) Measured at ~9 minutes on
+use `--ready`, which also pushes to a bare origin. (`bd-sync.bats`, `pqc-gate.bats`
+and `plugin-advisor.bats` are the exceptions: no real `bd`, and they run in
+seconds. The last builds a fake `CLAUDE_CONFIG_DIR` with
+`test/helpers/plugin-advisor-fixture.py`.) Measured at ~9 minutes on
 2026-09-18 (macOS, with 18 unrelated project Dolt servers running); it was ~3
 minutes when the suite was change-mode only. CI's `timeout-minutes: 40` still has
 headroom, but less than it used to. If it needs to come down, the lever is

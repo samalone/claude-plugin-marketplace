@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "plugin-advisor",
+  "description": "Audits how Claude Code plugins and skills are actually used across every project on this machine, and recommends what /doctor does not: narrowing a user-scope plugin to the projects that use it, uninstalling plugins enabled nowhere, hook output attributed to its plugin, and name-only for rarely used skills. Applies only the changes you confirm. Invoked by typing /plugin-advisor:advise; the skill is hidden from the model, so it costs no context until then.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Stuart A. Malone",
+    "email": "samalone@llamagraphics.com"
+  },
+  "keywords": [
+    "plugins",
+    "skills",
+    "context",
+    "audit",
+    "settings"
+  ]
+}

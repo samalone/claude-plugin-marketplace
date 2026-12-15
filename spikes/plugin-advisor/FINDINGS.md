@@ -1,5 +1,11 @@
 # plugin-advisor spike — findings (cpm-4qs, 2026-12-15)
 
+> Superseded by [`plugins/plugin-advisor`](../../plugins/plugin-advisor) (cpm-njn).
+> The spike's `scan.py` became `scripts/advisor.py` there. Its skill-listing
+> parser undercounted namespaced plugin skills (it stopped at the first `:`),
+> which the plugin fixes, so per-plugin listing figures below are low;
+> `superpowers`, for one, is ~578 est. tokens, not 138.
+
 **Verdict: go, with a narrower scope than first proposed.** The data is there
 and cheap to read (`scan.py`: 3 s over 195 sessions, 44 projects, 90 days).
 Built-in `/doctor` already does most of "unused → disable". What it can't do is

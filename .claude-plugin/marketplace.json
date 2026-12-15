@@ -41,7 +41,7 @@
     },
     {
       "name": "xcode-project",
-      "description": "Workflow profile for Xcode projects: conventions for building, testing, and working with Xcode and Apple platform targets, plus automatic setup of the Xcode MCP server. Self-gating \u2014 emits nothing unless a .xcodeproj or .xcworkspace is found.",
+      "description": "Workflow profile for Xcode projects: conventions for building, testing, and working with Xcode and Apple platform targets, plus automatic setup of the Xcode MCP server. Self-gating — emits nothing unless a .xcodeproj or .xcworkspace is found.",
       "source": "./plugins/xcode-project",
       "category": "workflow",
       "tags": [
@@ -97,6 +97,19 @@
         "ml-kem",
         "ml-dsa",
         "audit"
+      ]
+    },
+    {
+      "name": "plugin-advisor",
+      "description": "Audits how plugins and skills are actually used across every project on this machine and recommends what /doctor does not: narrowing a user-scope plugin to the projects that use it, uninstalling plugins enabled nowhere, hook output attributed to its plugin, and name-only for unused skills. Applies only what you confirm. Typed as /plugin-advisor:advise; hidden from the model, so it costs no context until then.",
+      "source": "./plugins/plugin-advisor",
+      "category": "productivity",
+      "tags": [
+        "plugins",
+        "skills",
+        "context",
+        "audit",
+        "settings"
       ]
     }
   ]

@@ -195,6 +195,27 @@ Shared guidance and decisions for migrating my projects off classical public-key
 
 **Maintenance.** The skill changes as the strategy does. One session, in this repo, is its only editor. Other projects' sessions send it findings instead of editing the plugin. Every change bumps the plugin version, so installed copies pick it up.
 
+### plugin-advisor
+
+Audits how plugins and skills are actually used across every project on this machine, and recommends changes to what is installed and enabled. Built-in `/doctor` already disables unused extensions, but only in user and local settings and one project at a time. This plugin covers what that leaves out:
+
+- **narrow:** a plugin enabled at user scope but used in only a few projects is enabled in those projects' checked-in `.claude/settings.json` and disabled at user scope;
+- **uninstall:** plugins installed but enabled nowhere, including project-scope installs left behind by a rename;
+- **hook cost:** context a plugin's hooks inject every session, attributed to that plugin;
+- **name-only:** unused user skills stay invocable without their descriptions (`skillOverrides`). Plugin skills can't be made name-only; for those it reports an advisory instead.
+
+- **Category:** Productivity
+- **Source:** embedded — [`plugins/plugin-advisor`](plugins/plugin-advisor)
+- **Install:** `/plugin install plugin-advisor@samalone-plugins`
+
+**Components:**
+- **Skill** `advise` (`/plugin-advisor:advise [days]`): runs the advisor, reports, asks before changing anything (a separate question for checked-in edits, which it leaves uncommitted), applies, and says how to undo each change. `disable-model-invocation: true`, so it costs no context until typed.
+- **Script** `advisor.py` (Python 3.8+, standard library only): `scan` prints the usage matrix and `advise` the recommendations, both read-only; `set` changes one `enabledPlugins` or `skillOverrides` entry in one settings file through the `json` module, refusing suspicious names and files that don't parse.
+
+**Data sources:** settings files (user, project, local), `plugins/installed_plugins.json`, the lifetime counters in `.claude.json`, and session transcripts. All are read from `CLAUDE_CONFIG_DIR` (default `~/.claude`). The transcript format is internal to Claude Code and changes between releases, so the advisor counts each record type it relies on (`format_check`) and says so when one disappears, rather than reporting everything as unused. Token figures are estimates (characters / 4).
+
+**Keeping things on purpose:** list them under `keep` in `~/.claude/plugin-advisor.json` (for example `{"keep": ["pqc@samalone-plugins"]}`) and they are never recommended.
+
 ## License
 
 MIT

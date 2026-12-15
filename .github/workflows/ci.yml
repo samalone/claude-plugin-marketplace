@@ -64,7 +64,9 @@ jobs:
           shellcheck -x test/helpers/setup.bash
 
       - name: Syntax check
-        run: bash -n plugins/*/scripts/*.sh
+        run: |
+          bash -n plugins/*/scripts/*.sh
+          python3 -m py_compile plugins/*/scripts/*.py test/helpers/*.py
 
   # The change-mode suite spins real bd + Dolt servers in throwaway fixtures, so
   # it is slower and needs a bd install. macOS = BSD userland (the primary
