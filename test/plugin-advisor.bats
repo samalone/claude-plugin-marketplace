@@ -191,3 +191,13 @@ rec() { advise | jq -c --arg t "$1" '.recommendations[] | select(.target == $t)'
     [ -L "$ROOT/link.json" ]
     [ "$(jq -c . "$ROOT/real.json")" = '{"a":1,"enabledPlugins":{"x@m":true}}' ]
 }
+
+@test "use in a deleted checkout neither counts as a project nor blocks narrowing" {
+    d="$CLAUDE_CONFIG_DIR/projects/-gone"
+    mkdir -p "$d"
+    jq -cn --arg cwd "$ROOT/gone-worktree" '{type:"user", cwd:$cwd, message:{content:"hi"}}' >"$d/s.jsonl"
+    jq -cn '{type:"assistant", message:{content:[{type:"tool_use", name:"Skill", input:{skill:"narrow:big"}}]}}' >>"$d/s.jsonl"
+    run advise
+    [ "$(jq .active_projects <<<"$output")" -eq 6 ]
+    [ "$(jq -r '.recommendations[] | select(.target == "narrow@m") | .action' <<<"$output")" = narrow ]
+}

@@ -93,22 +93,13 @@ write(cdir / ".claude.json", {
     "pluginUsage": {"lsp@m": {"usageCount": 12}, "renamed@m": {"usageCount": 40}},
     "skillUsage": {"busy": {"usageCount": 3}}})
 
-LISTING = "\n".join([
-    "- used:go: " + "u" * 100,
-    "- narrow:big: " + "n" * 400,
-    "- unused:nope: " + "x" * 200,
-    "- proj:z: " + "z" * 200,
-    "- heavy:h1: " + "h" * 600,
-    "- heavy:h2: " + "h" * 600,
-    "- idle: " + "i" * 120,
-    "- busy: " + "b" * 120,
-    "- linked: " + "l" * 120,
-])
-NAMES = ["used:go", "narrow:big", "unused:nope", "proj:z", "heavy:h1", "heavy:h2",
-         "idle", "busy", "linked"]
+LISTED = [("used:go", 100), ("narrow:big", 400), ("unused:nope", 200), ("proj:z", 200),
+          ("heavy:h1", 600), ("heavy:h2", 600), ("idle", 120), ("busy", 120), ("linked", 120)]
+LISTING = "\n".join(f"- {n}: " + n[0] * size for n, size in LISTED)
+NAMES = [n for n, _ in LISTED]
 
 
-def entries(cwd, i, actual):
+def entries(cwd, actual):
     yield {"type": "user", "cwd": str(actual), "message": {"content": "hi"}}
     yield {"type": "attachment", "attachment": {
         "type": "skill_listing", "isInitial": True, "names": NAMES, "content": LISTING}}
@@ -147,5 +138,5 @@ for i in range(n_sessions):
     d = cdir / "projects" / str(cwd).replace("/", "-")
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"s{i}.jsonl"
-    f.write_text("\n".join(json.dumps(e) for e in entries(p, i, cwd)) + "\n")
+    f.write_text("\n".join(json.dumps(e) for e in entries(p, cwd)) + "\n")
     os.utime(f, (now, now))
