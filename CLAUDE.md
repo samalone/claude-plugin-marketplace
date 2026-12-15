@@ -1,13 +1,5 @@
 # Claude Plugin Marketplace
 
-This is a Claude Code plugin marketplace repository for `samalone/claude-plugin-marketplace`.
-
-## Structure
-
-- `.claude-plugin/marketplace.json` — Central registry of all plugins
-- `plugins/<name>/` — Embedded plugins that live in this repo
-- Plugins may be **embedded** here or **referenced externally** by GitHub repo
-
 ## Embedded vs. external
 
 Both work; pick by whether the plugin needs its own infrastructure.
@@ -36,36 +28,13 @@ deleted. Weigh that seam, not just the infrastructure.
 ## Adding a Plugin
 
 1. Add an entry to the `plugins` array in `.claude-plugin/marketplace.json`
-2. For an embedded plugin, use a relative `source` and create the directory:
-   ```json
-   {
-     "name": "plugin-name",
-     "description": "What it does",
-     "source": "./plugins/plugin-name",
-     "category": "workflow",
-     "tags": ["relevant", "tags"]
-   }
-   ```
-   with `plugins/plugin-name/.claude-plugin/plugin.json` alongside it.
-3. For an external plugin, use a GitHub `source` reference instead:
-   ```json
-   {
-     "name": "plugin-name",
-     "description": "What it does",
-     "version": "1.0.0",
-     "source": {
-       "source": "github",
-       "repo": "samalone/claude-plugin-name"
-     },
-     "category": "development",
-     "tags": ["relevant", "tags"]
-   }
-   ```
-4. Update `README.md` with the new plugin's documentation
+   (copy the shape of an existing embedded or external entry).
+2. For an embedded plugin, create `plugins/<name>/.claude-plugin/plugin.json`.
+3. Update `README.md` with the new plugin's documentation
 
 ## Workflow profiles
 
-`personal-project`, `xcode-project`, and `beads` inject guidance at
+`personal-project`, `xcode-project`, and `bd` inject guidance at
 `SessionStart`. Two selection mechanisms, chosen by whether the project carries a
 detectable signal:
 
@@ -76,7 +45,7 @@ detectable signal:
   ```json
   { "enabledPlugins": { "personal-project@samalone-plugins": true } }
   ```
-- **Self-gating** — for projects with a detectable marker. `beads` walks
+- **Self-gating** — for projects with a detectable marker. `bd` walks
   up looking for `.beads/`, and `xcode-project` looks for a `*.xcodeproj` or
   `*.xcworkspace` bundle (down to a bounded depth, then up through the parents);
   each emits nothing when it finds none, so both are safe to enable globally.
@@ -88,7 +57,7 @@ blocks the parent on a full pipe.
 **Only the hook self-gates.** A plugin's `skills/` directory is scanned when the
 plugin loads — there is no conditional field in the plugin or marketplace
 manifest, and no hook event that registers a skill — so a self-gating plugin's
-skill descriptions still enter every session's context. That is why `beads`
+skill descriptions still enter every session's context. That is why `bd`
 bundles its skills with the hook rather than splitting them out: ~300 tokens per
 skill description everywhere buys zero per-project setup, and the skill bodies
 stay lazy. A skill with `disable-model-invocation: true` is hidden from the model
@@ -124,20 +93,8 @@ sharing one fixture across the read-only `config-audit` checks rather than
 rebuilding per test — bats' per-test `setup()` makes that awkward, which is why
 it is not done yet.
 
-Two traps the fixtures hit, worth knowing before editing them:
+Fixture traps for the bats harness live in `test/CLAUDE.md`. Two more gotchas:
 
-- **`bd init` writes `.beads/config.yaml` with no trailing newline.** A naive
-  `>>` append lands on the end of the `sync.remote` line and silently corrupts
-  it. Use the harness's `append_config_line`.
-- **`sync.remote` has two spellings, and `bd init` changed which it writes.**
-  Flat `sync.remote:` before bd 1.3.1, a nested `sync:` / `remote:` block since.
-  Read it with the harness's `sync_remote_value` (yq, both forms), and pin the
-  form a test depends on with `nest_sync_remote` / `flatten_sync_remote`.
-- **The audit's CHECKS are now a script; its repairs are still a skill.**
-  `config-audit.sh` is read-only and covered by `test/config-audit.bats`.
-  `prepare_for_switch` in the harness still reimplements only the preconditions
-  `change-mode.sh` checks, because the repairs a skill performs can't be invoked
-  from a test. Keep it in sync with that script's Phase A.
 - **Two different bd version gates, deliberately.** `config-audit.sh` declares a
   MINIMUM (`BD_MIN=1.3.0`) and CI asserts it by running the script's own
   `--check-version`, so there is no duplicated constant to drift. `change-mode.sh`
@@ -148,10 +105,6 @@ Two traps the fixtures hit, worth knowing before editing them:
   gives kislyuk/yq, a Python jq wrapper with a different CLI; `config-audit.sh`
   gates on the version banner so the wrong one fails loudly. CI installs it from
   Homebrew on both legs.
-
-## Plugin Repos
-
-- [claude-1password-plugin](https://github.com/samalone/claude-1password-plugin) — 1Password MCP server
 
 ## Memory: beads vs. Claude Code auto-memory
 
