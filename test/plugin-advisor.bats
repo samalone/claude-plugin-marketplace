@@ -174,3 +174,20 @@ rec() { advise | jq -c --arg t "$1" '.recommendations[] | select(.target == $t)'
     run advise
     [[ "$(jq -r '.notes | join(" ")' <<<"$output")" == *"format may have changed"* ]]
 }
+
+@test "a plugin enabled only in a project with no recent session is not uninstalled" {
+    mkdir -p "$ROOT/p7/.git" "$ROOT/p7/.claude"
+    echo '{"enabledPlugins": {"orphan@m": true}}' >"$ROOT/p7/.claude/settings.json"
+    jq --arg p "$ROOT/p7" '.projects = {($p): {}}' "$CLAUDE_CONFIG_DIR/.claude.json" >"$ROOT/cj" \
+        && mv "$ROOT/cj" "$CLAUDE_CONFIG_DIR/.claude.json"
+    run rec orphan@m
+    [ -z "$output" ]
+}
+
+@test "set writes through a symlinked settings file" {
+    echo '{"a": 1}' >"$ROOT/real.json"
+    ln -s "$ROOT/real.json" "$ROOT/link.json"
+    python3 -I "$ADVISOR" set --file "$ROOT/link.json" --plugin x@m --value true
+    [ -L "$ROOT/link.json" ]
+    [ "$(jq -c . "$ROOT/real.json")" = '{"a":1,"enabledPlugins":{"x@m":true}}' ]
+}

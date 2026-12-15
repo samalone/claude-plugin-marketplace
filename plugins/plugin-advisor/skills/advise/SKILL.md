@@ -60,13 +60,13 @@ Never act on a suspicious name.
 
 ## 3. Confirm (AskUserQuestion)
 
-Ask at most two questions:
+Ask at most three questions:
 
 1. One question covering everything: "Apply all recommended changes
-   (recommended)", "Let me pick", "Change nothing". If I pick "Let me pick",
-   ask one multiSelect with one option per action group (uninstall, narrow,
-   disable, name-only), up to 4 options.
-2. Ask separately if the selection includes any checked-in edit (`narrow`, or
+   (recommended)", "Let me pick", "Change nothing".
+2. Only if I pick "Let me pick": one multiSelect with one option per action
+   group (uninstall, narrow, disable, name-only), up to 4 options.
+3. Ask separately if the selection includes any checked-in edit (`narrow`, or
    `disable` with `checked_in: true`). Name each project file that will change.
    Those edits are left uncommitted for me to review.
 

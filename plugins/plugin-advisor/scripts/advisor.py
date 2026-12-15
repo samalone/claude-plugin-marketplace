@@ -131,10 +131,21 @@ def project_settings(project):
             for scope, fn in (("project", "settings.json"), ("local", "settings.local.json"))}
 
 
+def is_user_settings(path):
+    """True when a project's settings file is the user settings file itself,
+    as it is for a session run from $HOME outside any repository."""
+    try:
+        return os.path.realpath(str(path)) == os.path.realpath(user_settings_path())
+    except OSError:
+        return False
+
+
 def effective_enablement(project, user_enabled):
     """Key by key, user < project < local. {key: (value, scope)}."""
     eff = {k: (v, "user") for k, v in user_enabled.items()}
     for scope, path in project_settings(project).items():
+        if is_user_settings(path):
+            continue
         for k, v in settings_entries(path)[0].items():
             eff[k] = (v, scope)
     return eff
@@ -264,7 +275,10 @@ def build_matrix(days=90, now=None):
         sessions_by_project[s["project"]] += 1
     # Projects that matter: any with sessions in the window, plus any an
     # install record names, so a stale project-scope install is still seen.
-    known = set(sessions_by_project)
+    # Every project Claude Code has recorded too, so a plugin enabled only in
+    # a project with no session in the window is not reported as enabled
+    # nowhere (and recommended for uninstall).
+    known = set(sessions_by_project) | set((counters.get("projects") or {}))
     for p in plugins.values():
         for i in p["installs"]:
             if i.get("projectPath"):
@@ -301,8 +315,22 @@ def build_matrix(days=90, now=None):
         on = [k for k in cands if (eff.get(proj, {}).get(k) or (False,))[0]]
         return on[0] if len(on) == 1 else None
 
+    # Skill, command and MCP names carry only the plugin name, not its
+    # marketplace. When two installed plugins share a name (a rename across
+    # marketplaces), credit whichever one is enabled in the session's project.
+    keys_by_name = defaultdict(list)
+    for k, p in plugins.items():
+        keys_by_name[p["name"]].append(k)
+
+    def owns_name(key, proj):
+        cands = keys_by_name[plugins[key]["name"]]
+        if len(cands) == 1:
+            return True
+        on = [k for k in cands if (eff.get(proj, {}).get(k) or (False,))[0] is True]
+        return on == [key]
+
     # MCP tool names carry the normalized plugin name; longest match wins.
-    mcp_prefixes = sorted(((f"mcp__plugin_{norm_mcp(p['name'])}_", k) for k, p in plugins.items()),
+    mcp_prefixes = sorted({(f"mcp__plugin_{norm_mcp(p['name'])}_", p["name"]) for p in plugins.values()},
                           key=lambda t: -len(t[0]))
 
     rep = {"window_days": days, "generated_at": int(now or time.time()),
@@ -323,7 +351,8 @@ def build_matrix(days=90, now=None):
         use = defaultdict(lambda: defaultdict(int))
         hook_fired = defaultdict(int)
         for s in sessions:
-            mine = {n: c for n, c in s["offered"].items() if n.startswith(ns)}
+            by_name = owns_name(key, s["project"])
+            mine = {n: c for n, c in s["offered"].items() if by_name and n.startswith(ns)}
             hooks = {lbl: v for lbl, v in s["hooks"].items()
                      if hook_owner(lbl, s["project"]) == key}
             if mine or hooks:
@@ -334,6 +363,8 @@ def build_matrix(days=90, now=None):
                         hook_chars += chars
                         hook_fired[s["project"]] += 1
             u = use[s["project"]]
+            if not by_name:
+                continue
             for src in ("skill_calls", "invoked", "agents"):
                 for n, c in s[src].items():
                     if n and n.startswith(ns):
@@ -344,7 +375,7 @@ def build_matrix(days=90, now=None):
             for tool, c in s["mcp_tools"].items():
                 for pre, owner in mcp_prefixes:
                     if tool.startswith(pre):
-                        if owner == key:
+                        if owner == p["name"]:
                             u["mcp"] += c
                         break
         r["loaded_sessions"] = loaded
@@ -455,20 +486,31 @@ def advise(m, cfg=None):
         # 2. Passive (hook-only) plugins have no usage signal.
         if not signal:
             if not hook_value:
+                steps = ([set_step(user_settings_path(), "plugin", key, False)]
+                         if p["user_scope"] is True else [])
+                scopes = {"user"} if p["user_scope"] is True else set()
+                for proj, scope in p["enabled_in"].items():
+                    if scope != "user":
+                        scopes.add(scope)
+                        steps.append(set_step(str(project_settings(proj)[scope]), "plugin", key, False))
                 recs.append(rec("disable", key,
                                 "no usage signal, and its hooks produced no output in the window; "
                                 "ask whether it is still wanted",
-                                steps=[set_step(user_settings_path(), "plugin", key, False)]
-                                if p["user_scope"] else [], scope="user", ask=True))
+                                steps=steps, scope=", ".join(sorted(scopes)), ask=True,
+                                checked_in="project" in scopes))
             continue
 
         # 3. Enabled at user scope but used in only a few projects: narrow.
         if p["user_scope"] is True and used and not p["lsp"]:
-            targets = sorted(set(p["use_by_project"]) | set(p["hook_fired_in"]))
+            # Drop projects that no longer exist. A project whose settings file
+            # is the user one ($HOME outside a repo) can't be narrowed to.
+            targets = sorted(t for t in set(p["use_by_project"]) | set(p["hook_fired_in"])
+                             if Path(t).is_dir())
+            home_use = any(is_user_settings(project_settings(t)["project"]) for t in targets)
             limit = min(cfg["narrow_max_projects"],
                         max(1, int(cfg["narrow_max_fraction"] * n_active)))
             idle_sessions = sum(n for proj, n in active.items() if proj not in targets)
-            if (targets and len(targets) <= limit and cost >= cfg["narrow_min_tokens"]
+            if (targets and not home_use and len(targets) <= limit and cost >= cfg["narrow_min_tokens"]
                     and n_active - len(targets) >= 3):
                 steps = [set_step(str(project_settings(t)["project"]), "plugin", key, True)
                          for t in targets]
@@ -586,7 +628,9 @@ def set_entry(file, kind, name, value):
         if value not in SKILL_OVERRIDE_VALUES:
             raise SystemExit(f"skill value must be one of {', '.join(SKILL_OVERRIDE_VALUES)}")
         val = value
-    path = Path(file)
+    # Write through a symlink (settings.json kept in a dotfiles repo) rather
+    # than replacing the link with a regular file.
+    path = Path(os.path.realpath(file))
     if path.exists():
         try:
             data = json.loads(path.read_text())
