@@ -45,7 +45,30 @@ key exchange, ML-DSA-65 for signatures.
   - **Hybrid PQ keys:** `ssh-mldsa44-ed25519` is final in **OpenSSH 10.6+**.
     10.5 shipped an `@openssh.com` variant, and keys made with it would need
     regenerating. **GitHub doesn't accept ML-DSA keys** yet, for authentication
-    or commit signing. [verified 2026-12-06, maintenance]
+    or commit signing. [verified 2026-12-06, maintenance; again 2026-12-15:
+    GitHub negotiates `mlkem768x25519-sha256` but its `server-sig-algs`
+    doesn't list ML-DSA]
+  - **macOS 27.3 ships Apple OpenSSH 10.6p1** (LibreSSL 3.3.6): `ssh-keygen`
+    makes `ssh-mldsa44-ed25519` keys under the final name, and `ssh -Q kex`
+    lists `mlkem768x25519-sha256`. A Mac on 27.3 also accepts ML-DSA user
+    keys as an SSH server. It also lists `mlkem768nistp256-sha256`, a P-256
+    hybrid: keep the X25519 one first (D-9). [verified 2026-12-15,
+    maintenance and here] **macOS 15.8.3** (Intel Macs, which may not get
+    27.x) ships OpenSSH 9.9p2: hybrid key exchange, but no ML-DSA keys
+    [maintenance, 2026-12-15].
+  - **1Password can't hold an ML-DSA SSH key yet.** 1Password 8.12.50 (beta)
+    refuses to import one ("unsupported key type: ssh-mldsa44-ed25519"), and
+    `op` 2.40.0's `--ssh-generate-key` offers only Ed25519 and RSA. Gotcha:
+    `op item create --template` with an SSHKEY field "succeeds" for any key,
+    but stores it as unparsed text with no public key, fingerprint or type,
+    and the agent never loads it. That isn't a workaround. So on a Mac, a
+    hybrid SSH login key has to be a file on disk or live in Apple's
+    ssh-agent for now. [maintenance and user, 2026-12-15; `op` options
+    verified here]
+  - **Probe a server's ML-DSA support without logging in:** run `ssh -vv`
+    with every authentication method off, `ControlPath=none` and
+    `IdentityAgent=none`, and read `server-sig-algs` from the debug output.
+    Vigilant now does this for registered hosts [vigilant: pzp].
 
 ## Libraries
 

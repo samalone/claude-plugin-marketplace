@@ -35,8 +35,10 @@ takes the rest.** Since 2026-12-08 Vigilant sees some PQC milestones itself.
   - **Named checks** (vigilant-e9l, ua9): `--check credentials:<file>` (expiry
     warnings 14 days ahead, from a credentials inventory), `macos-openssh`,
     `github-ssh-hostkey`.
-- **It doesn't track:** TLS between pods inside a cluster, SSH server key
-  algorithms (vigilant-pzp, filed only), token hygiene (vigilant-7nw, filed
+  - **SSH servers** (vigilant-pzp, from 2026-12-15): the negotiated key
+    exchange and whether `server-sig-algs` accepts ML-DSA user keys, probed
+    without logging in.
+- **It doesn't track:** TLS between pods inside a cluster, token hygiene (vigilant-7nw, filed
   only), or a library *gaining* a PQC feature in a release. That last one, and
   anything not reachable as an endpoint, image or declared component, still
   goes to Duet.
