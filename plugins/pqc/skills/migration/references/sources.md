@@ -280,6 +280,63 @@ the top, with the date read.
     PKI only. A PQ authentication roadmap is due "in coming weeks". MTCs are
     the path forward.
 
+## Mozilla dev-security-policy: *Mozilla's PQ Transition and Intent to Distrust P-256 CA Certificates for TLS in Firefox on March 15, 2027* (2026-12-10)
+
+- **Read:** 2026-12-16. https://groups.google.com/a/mozilla.org/g/dev-security-policy/c/Hz2eddjL68c
+  (Ben Wilson). Reported by the user; only the opening post was read, not any
+  replies.
+- **Says:**
+  - "On March 15, 2027, Firefox will stop accepting publicly trusted
+    certificate chains that include a P-256 signature." From that date it
+    "will no longer trust intermediate or root certificates that use a P-256
+    key." Leaves are exempt: "The change does not affect leaf certificates
+    that contain P-256 keys."
+  - The date "aligns with the changes announced by Chrome, Apple and
+    Microsoft". It is "the earliest practical date", assuming CAs move
+    issuance to other chains by 2026-12-15. Mozilla contacted the
+    high-volume P-256 CAs on 2026-12-02.
+  - "Millions of longer-lived certificates on P-256 chains will still be
+    valid on that date." CAs should tell subscribers and help them migrate
+    "well ahead of the March 15 deadline". Most leaf certificates on P-256
+    chains are valid for 90 days or less.
+  - From **2027-01-01**, affected CAs must publish a progress report in
+    Bugzilla **every two weeks**, giving the number of certificates on P-256
+    chains still valid on March 15, how many haven't been replaced, and what
+    the CA is doing about it.
+  - CAs should guide subscribers to "P-384 and RSA-3072", and use ACME, ARI
+    and shorter-lived certificates.
+  - Mozilla aims to support Merkle Tree Certificates in Firefox in Q1 2027,
+    and will soon ask for feedback on a CA onboarding plan and a
+    Post-Quantum Root Store policy.
+- **Doesn't say:** whether certificates issued before the date are
+  grandfathered (Chrome says they aren't); whether the date may move; which
+  Firefox version enforces it, or by what mechanism; which CAs are affected.
+  The title says "for TLS", the body doesn't restate the scope.
+
+## Apple Root Program policy 2.1 (effective 2026-12-10)
+
+- **Read:** 2026-12-16. https://github.com/apple/apple-root-program/blob/main/policy.md
+  (Apple's old ca_program.html page now names the GitHub copy as
+  authoritative). Found via Mozilla's 2026-12-10 post, which cites Apple. No
+  separate Apple announcement was found.
+- **Says** (section 1.7.1, "ECDSA P-256 Keys in CA Certificates", new in 2.1):
+  - "A CA Owner MUST NOT sign a Subordinate CA Certificate that has an ECDSA
+    P-256 key, including a cross-certificate." (in force from 2026-12-10)
+  - "Effective 2027-01-15, a CA Owner MUST NOT use an ECDSA P-256 key to
+    sign a Subscriber certificate or a precertificate."
+  - "On 2027-03-15, Apple will block all CA Certificates currently in the
+    Apple Root Program that have an ECDSA P-256 key, for every Trust
+    Purpose." Appendix A's trust purposes include server and client
+    authentication, S/MIME, time stamping and VMC. "The block does not
+    depend on the key in a Subscriber certificate."
+  - Apple "encourages CA Owners to immediately stop issuing Subscriber
+    certificates that have an ECDSA P-256 key."
+  - The root store is shared by "Apple operating systems and applications
+    (such as Safari and Mail)".
+- **Doesn't say:** why; which OS versions enforce it; whether certificates
+  issued earlier are grandfathered (section 5.1 allows date-based
+  constraints, but doesn't apply one here); which CAs are affected.
+
 ## Reuters: Google, Mozilla move to ditch P-256 (Raphael Satter, 2026-12-04, updated 2026-12-05)
 
 - **Read:** by the maintenance session from text the user pasted (2026-12-07).

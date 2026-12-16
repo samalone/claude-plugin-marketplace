@@ -93,6 +93,9 @@ avoiding P-256 in new work costs almost nothing, and the browsers are acting
 on it whatever the truth turns out to be. Broader EC suspicion is still
 speculation, so the rest of D-4 holds.
 
+On 2026-12-10 Mozilla and Apple matched Chrome's date for P-256 CA keys,
+also leaving leaf keys alone.
+
 **Revisit if:** the weak family is named, or Chrome or Mozilla extend the
 distrust to leaf keys.
 

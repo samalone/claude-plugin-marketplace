@@ -55,7 +55,8 @@ holds.
      recovered ages out at the next renewal. In cert-manager that is
      `privateKey.rotationPolicy: Always`, which is the default only from 1.18:
      check older installs. *(propercourse, 2026-12-06)*
-65. **P-256 in the certificate chain.** *(Chrome and Mozilla, 2026-12-03; D-9)*
+65. **P-256 in the certificate chain.** *(Chrome and Mozilla, 2026-12-03;
+    Mozilla date, 2026-12-10; D-9)*
     Vigilant's TLS probes record the certificate key [vigilant: 79b].
     - **A CA key (intermediate, root or cross-certificate) on P-256 is a hard
       deadline:** Chrome 164+ blocks such chains from **00:00 UTC on
@@ -68,7 +69,15 @@ holds.
       **2027-02-23**, which reaches every client on that store (SChannel,
       .NET, WinHTTP), not just browsers. What Windows does with a P-256
       intermediate under another root isn't stated. Edge and WebView2 follow
-      Chrome's rule and date (sources.md, Microsoft). Check each served
+      Chrome's rule and date (sources.md, Microsoft). **Firefox distrusts
+      P-256 roots and intermediates on the same day, 2027-03-15**; leaf keys
+      are exempt. Mozilla doesn't say whether certificates issued earlier
+      are grandfathered, so treat them as not (sources.md, Mozilla
+      dev-security-policy). **Apple blocks every P-256 CA certificate in its
+      root program on 2027-03-15 too, for every trust purpose** (TLS,
+      S/MIME, client authentication, time stamping), so a P-256 CA behind a
+      client or S/MIME certificate counts as well, not only served TLS
+      chains (sources.md, Apple Root Program). Check each served
       chain, for example with
       `openssl s_client -connect host:443 -showcerts </dev/null` and then
       `openssl x509 -noout -text`, reading each issuer's

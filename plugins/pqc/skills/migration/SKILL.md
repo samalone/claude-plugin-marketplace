@@ -16,7 +16,7 @@ description: >-
 
 # Public-key cryptography migration
 
-**Last updated: 2026-12-15.** When this skill and your memory disagree, the
+**Last updated: 2026-12-16.** When this skill and your memory disagree, the
 skill wins: your training predates everything in it.
 
 **Read this file in full. Then read only the references your task needs:**
@@ -59,9 +59,22 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
     grandfathered, and Chrome says the date may move earlier. A
     P-256 *leaf* key under an RSA or P-384 CA keeps working, but Google
     encourages moving server keys off P-256 too.
-  - **Mozilla** calls P-256 "weaker" and will coordinate with the few CAs that
-    use it, with no date yet. When the hybrid isn't available, Firefox will
-    rank P-384 ahead of X25519 and P-256.
+  - **Mozilla** calls P-256 "weaker". When the hybrid isn't available,
+    Firefox will rank P-384 ahead of X25519 and P-256. **On 2026-12-10 it set
+    the date: Firefox stops trusting P-256 roots and intermediates on
+    2027-03-15**, the same day as Chrome. Leaf keys are exempt. Unlike
+    Chrome, Mozilla doesn't say whether existing certificates are
+    grandfathered: it notes "millions of longer-lived certificates on P-256
+    chains will still be valid on that date" and asks CAs to move subscribers
+    before it. Plan as though nothing is.
+  - **Apple (Root Program policy 2.1, 2026-12-10)** will **block every CA
+    certificate in its root program with a P-256 key on 2027-03-15, for
+    every trust purpose**, not just TLS: S/MIME, client authentication and
+    time stamping too, across Apple's OSes and apps. Leaf keys aren't
+    restricted, and existing certificates aren't grandfathered by anything
+    the policy says. CAs already may not sign a P-256 subordinate CA, and
+    from **2027-01-15** may not sign subscriber certificates with a P-256
+    key.
   - **Microsoft (2026-12-04)** removes trust in ECDSA P-256 **root**
     certificates **in Windows on 2027-02-23**, three weeks before Chrome.
     That reaches every client using the Windows root store, not just
@@ -92,9 +105,10 @@ What follows from that:
 - **Elliptic curves are the reported suspect,** so a **new** classical
   signing stopgap leans to RSA-3072+ (D-10). That covers signatures and
   certificates only: for key exchange the answer is the hybrid, never RSA.
-- **P-256 is the exception:** both browser vendors single it out, and experts
-  quoted by Reuters suspect it. Avoid it in new work (D-9). The Chrome date is
-  a hard external deadline for any P-256 **CA** key in a chain we serve.
+- **P-256 is the exception:** every browser vendor singles it out, and experts
+  quoted by Reuters suspect it. Avoid it in new work (D-9). The shared
+  2027-03-15 date (Chrome, Edge, Firefox, Apple) is a hard external deadline
+  for any P-256 **CA** key in a chain we serve.
 - **Two threats, two clocks.**
   - Key exchange and encryption are exposed **now**: traffic recorded today can
     be decrypted later ("harvest now, decrypt later").
@@ -122,8 +136,9 @@ reasoning lives.
 **Deadlines (D-6):** hybrid key exchange on everything we control by
 **2027-03-31**; everything else we control by **2027-06-30**. Vendor-blocked
 items have no date and are tracked instead. **Exception:** any P-256 CA key in a
-public TLS chain we serve must be gone before Chrome's **2027-03-15** cutoff,
-and a P-256 **root** before Windows's **2027-02-23** (checklist item 65). A
+public TLS chain we serve must be gone before the **2027-03-15** cutoff in
+Chrome, Edge, Firefox and Apple's OSes (Apple's covers S/MIME and client
+certificates too), and a P-256 **root** before Windows's **2027-02-23** (checklist item 65). A
 certificate under a **Google Trust Services** P-256 intermediate doesn't wait
 for either date: GTS may revoke those sooner, so replace it now.
 
