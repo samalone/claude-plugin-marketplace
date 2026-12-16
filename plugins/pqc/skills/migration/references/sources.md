@@ -146,6 +146,11 @@ the top, with the date read.
   - Full PQ authentication on the web will need Merkle Tree Certificates
     (draft-ietf-plants-merkle-tree-certs). Chrome will support them, with CA
     availability "very early next year".
+- **Update (2026-12-11), read 2026-12-16:** the change "affects only
+  certificates that chain to a root included in the Chrome Root Store", and
+  "Chrome will not block P-256 root or intermediate CAs in locally trusted
+  private PKIs as a part of this change". "Locally trusted" isn't defined
+  further (user, enterprise, MDM and OS-store roots aren't named).
 - **Doesn't say:** that P-256 is broken, whether existing certificates are
   grandfathered (the Root Program notice below says they aren't), or
   anything about P-256 in key exchange or WebAuthn.
@@ -155,8 +160,11 @@ the top, with the date read.
 - **Read:** 2026-12-09. https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o
   (Chrome Root Program, to the CCADB public list)
 - **Says:**
-  - From **00:00 UTC on 2027-03-15**, Chrome plans to block TLS server
-    certificates whose chain includes a CA certificate with a P-256 key,
+  - From **00:00 UTC on 2027-03-15**, Chrome plans to "block TLS server
+    authentication certificates that chain to a root in the Chrome Root
+    Store if any CA certificate in the chain has an ECDSA P-256
+    (secp256r1) key" (scope re-read 2026-12-16; locally trusted roots are
+    out, per the blog update above),
     enforced in **Chrome 164** and later. This "covers roots and subordinate
     CAs (including cross-certificates)".
   - **No grandfathering:** "The change applies to all certificates,
@@ -181,8 +189,8 @@ the top, with the date read.
 - **Doesn't say:** which CAs or roots are affected (none are named, so not
   Google Trust Services WE1/WE2 either; GTS has since said it is retiring
   its P-256 intermediates, below), anything about other browsers or OS
-  trust stores, or whether the block also applies to chains ending in a
-  locally installed (private or enterprise) root.
+  trust stores, or an enterprise policy to opt out. It doesn't mention
+  locally trusted roots; the blog's 2026-12-11 update does.
 
 ## Google Trust Services: three notices on its P-256 intermediates (2026-12-03 to 12-07)
 
