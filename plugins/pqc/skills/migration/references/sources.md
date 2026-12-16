@@ -180,8 +180,9 @@ the top, with the date read.
     affected, and "no other key types or sizes are impacted at this time".
 - **Doesn't say:** which CAs or roots are affected (none are named, so not
   Google Trust Services WE1/WE2 either; GTS has since said it is retiring
-  its P-256 intermediates, below), or anything about other browsers or OS
-  trust stores.
+  its P-256 intermediates, below), anything about other browsers or OS
+  trust stores, or whether the block also applies to chains ending in a
+  locally installed (private or enterprise) root.
 
 ## Google Trust Services: three notices on its P-256 intermediates (2026-12-03 to 12-07)
 
@@ -309,7 +310,9 @@ the top, with the date read.
     and will soon ask for feedback on a CA onboarding plan and a
     Post-Quantum Root Store policy.
 - **Doesn't say:** whether certificates issued before the date are
-  grandfathered (Chrome says they aren't); whether the date may move; which
+  grandfathered (Chrome says they aren't); anything about user- or
+  enterprise-installed roots (it speaks of "publicly trusted certificate
+  chains"); whether the date may move; which
   Firefox version enforces it, or by what mechanism; which CAs are affected.
   The title says "for TLS", the body doesn't restate the scope.
 
@@ -333,7 +336,9 @@ the top, with the date read.
     certificates that have an ECDSA P-256 key."
   - The root store is shared by "Apple operating systems and applications
     (such as Safari and Mail)".
-- **Doesn't say:** why; which OS versions enforce it; whether certificates
+- **Doesn't say:** why; which OS versions enforce it; anything about roots a
+  user, MDM profile or enterprise installs (the block names only CA
+  certificates "currently in the Apple Root Program"); whether certificates
   issued earlier are grandfathered (section 5.1 allows date-based
   constraints, but doesn't apply one here); which CAs are affected.
 

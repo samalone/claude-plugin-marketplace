@@ -82,6 +82,18 @@ holds.
       `openssl s_client -connect host:443 -showcerts </dev/null` and then
       `openssl x509 -noout -text`, reading each issuer's
       `Public-Key`/`ASN1 OID`.
+    - **The deadline is for publicly trusted CAs.** Apple blocks CA
+      certificates "currently in the Apple Root Program", Mozilla speaks of
+      "publicly trusted certificate chains", and Microsoft of roots in its
+      Trusted Root Program. None of them mentions roots a user, MDM profile
+      or enterprise installs. So a **private CA** (a cluster CA behind
+      kubeconfig client certificates, Tailscale, in-cluster mTLS) isn't on
+      this deadline. A P-256 private CA falls under D-9 instead: don't create
+      one in new work. **Chrome is the one to test:** its notice blocks TLS
+      server certificates "whose chain includes a CA certificate with a P-256
+      key" without limiting that to its root store, and doesn't say what
+      happens to locally trusted roots [unverified]. An internal site opened
+      in Chrome on a P-256 private CA needs checking before 2027-03-15.
     - **Google Trust Services WE1 and WE2 are P-256 intermediates**
       (verified on the wire 2026-12-08: givebutter.com chains through WE1,
       www.google.com through WE2, both under GTS Root R4 (P-384), both valid
