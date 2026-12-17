@@ -72,6 +72,35 @@ the top, with the date read.
     Cloudflare Tunnel for origins that aren't ready.
   - The post doesn't mention P-256 or Cloudflare's ECC issuing CAs.
 
+## Kubernetes v1.38.0 changelog (released 2026-12-16)
+
+- **Read:** 2026-12-17. https://github.com/kubernetes/kubernetes/blob/master/CHANGELOG/CHANGELOG-1.38.md
+- **Says:**
+  - "Added support for issuing ServiceAccount tokens signed by an ML-DSA
+    key, behind the Beta `ServiceAccountTokenMLDSA` feature gate (enabled
+    by default). The OIDC token authenticator also accepts tokens signed
+    with ML-DSA keys." (#142397) `go-oidc` v3.22.0 lets kube-apiserver JWT
+    authenticators verify ML-DSA-44/65/87 tokens from an issuer's JWKS
+    (#144693).
+  - Beta support for Pod certificates with ML-DSA keys, behind
+    `PodCertificateMLDSA`; PodCertificateRequest and the `podCertificate`
+    projected volume accept MLDSA44, MLDSA65 and MLDSA87 (#142108).
+  - PKCS#10 requests signed with ML-DSA keys in the CertificateSigningRequest
+    API, behind `CertificateSigningRequestMLDSA` (#142196; maturity not stated).
+  - `KubeletConfiguration` gains `clientCertificateKeyAlgorithm` and
+    `serverCertificateKeyAlgorithm` (ECDSA, RSA or ML-DSA). "The default
+    remains ECDSA-P256." (#142046)
+  - kubeadm's `encryptionAlgorithm` accepts ML-DSA-44/65/87 for new clusters.
+    "Other components such as `kube-apiserver` and etcd might not support
+    ML-DSA in this release, so a default `kubeadm` setup that uses it can
+    fail." (#142037)
+  - client-go supports ML-DSA keys from Go 1.27's `crypto/mldsa` (#142038);
+    Kubernetes builds with Go 1.27.
+- **Doesn't say:** that any default signing key changes (the gate permits
+  ML-DSA tokens; the key the operator configures decides), anything about
+  managed providers, or when kube-apiserver serving certificates and etcd
+  will handle ML-DSA.
+
 ## Executive Order 14412: *Securing the Nation Against Advanced Cryptographic Attacks*
 
 - **Signed** 2026-06-22; **published** 2026-06-25, 91 FR 38483.

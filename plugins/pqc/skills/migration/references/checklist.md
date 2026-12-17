@@ -305,7 +305,9 @@ holds.
 ## D. Kubernetes credentials
 
 Service-account tokens are RSA-signed (RS256) by default. These items reduce
-exposure; they don't migrate the crypto. *(ess-kubernetes)*
+exposure; they don't migrate the crypto. *(ess-kubernetes)* Upstream
+Kubernetes can sign them with ML-DSA from **v1.38.0** (item 42), but only
+where the cluster's operator configures an ML-DSA signing key.
 
 10. **Pods mount service-account tokens they never use.** *(ess-kubernetes;
     seen again in registrar)*
@@ -367,9 +369,27 @@ exposure; they don't migrate the crypto. *(ess-kubernetes)*
       *(propercourse)*
 42. **Crypto the cluster provider controls:** the cluster CA, API serving
     certificates and token-signing keys on managed control planes. These are
-    the provider's to rotate, and neither Kubernetes nor the managed providers
-    support ML-DSA yet. They go on the watch list (a Duet monitor), not the
-    project's task list. *(maintenance; seen again in propercourse, where the
+    the provider's to rotate. They go on the watch list (a Duet monitor), not
+    the project's task list.
+    - **Upstream Kubernetes v1.38.0 (2026-12-16) added ML-DSA**
+      (sources.md, Kubernetes v1.38.0):
+      - ServiceAccount tokens signed with an ML-DSA key: Beta gate
+        `ServiceAccountTokenMLDSA`, **on by default**. The gate only allows
+        it; tokens stay RSA until the API server's signing key is ML-DSA.
+        The JWT/OIDC authenticators also accept ML-DSA-signed tokens.
+      - Pod certificates with ML-DSA keys: Beta gate `PodCertificateMLDSA`.
+        CSRs signed with ML-DSA keys: gate `CertificateSigningRequestMLDSA`.
+      - kubelet client and server certificates can request ML-DSA keys
+        (`clientCertificateKeyAlgorithm`, `serverCertificateKeyAlgorithm`);
+        **the default is still ECDSA P-256**.
+      - kubeadm's `encryptionAlgorithm` accepts ML-DSA-44/65/87 for new
+        clusters, but the changelog warns that kube-apiserver and etcd
+        "might not support ML-DSA in this release", so a default kubeadm
+        setup using it can fail. Don't move a cluster CA to ML-DSA yet.
+    - **Managed providers (LKE included) haven't moved.** The watch item now
+      is the provider offering 1.38 *and* switching its token-signing key
+      and cluster CA, not Kubernetes itself. On a self-managed cluster,
+      moving the kubelet's certificate keys off P-256 is ours to do (D-9). *(maintenance; seen again in propercourse, where the
     cluster CA and API server certificates had lifetimes of 7+ years)*
     Vigilant probes cluster API servers' key exchange and certificate
     [vigilant: f7p].
