@@ -116,8 +116,9 @@ and hold data for a long time.
 
 **A P-256 CA key in a served chain (checklist 65) has a hard date:** it must
 be replaced before Chrome's 2027-03-15 cutoff, whatever its tier. Under a
-Google Trust Services P-256 intermediate, replace it now: GTS will revoke
-those on or before that date, and hasn't said how much before.
+Google Trust Services P-256 intermediate (WE1 to WE5), make sure the next
+renewal lands on a P-384 (WE6 to WE10) or RSA intermediate: GTS stops issuing
+from the P-256 ones by 2027-01-11 and plans to revoke them on 2027-03-15.
 
 1. **TLS** (action 2): move to 1.3 and enable `X25519MLKEM768`, listing the
    groups explicitly. Remove weak curves and DH groups. Where 1.3 is

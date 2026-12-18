@@ -80,11 +80,13 @@ The other references are [nsa-immediate-actions.md](references/nsa-immediate-act
     That reaches every client using the Windows root store, not just
     browsers. **Edge** (and WebView2 apps) stops trusting any chain with a
     P-256 CA key from 2027-03-15, matching Chrome.
-  - **Google Trust Services (2026-12-03 to 12-07)** is retiring its own
-    P-256 intermediates: it will revoke them **on or before 2027-03-15**,
-    tells subscribers to replace their certificates "as soon as possible",
-    caps their ECDSA certificates at **60 days** instead of 90, and may
-    pause ECDSA issuance. Its RSA issuance is unchanged (checklist item 65).
+  - **Google Trust Services (2026-12-03 to 12-14)** is retiring its own
+    P-256 intermediates, **WE1 to WE5**: issuance from them stops **by
+    2027-01-11**, their ECDSA certificates are capped at **60 days**, and
+    revocation is planned for **2027-03-15**. New **P-384** intermediates
+    (WE6 to WE9 under GTS Root R4, WE10 under R3) replace them, in
+    production in late December 2026, so an ECDSA renewal after that lands
+    on P-384. RSA stays available (checklist item 65).
   - None of them says what was broken.
 - **2026-12-07, unconfirmed:** the New York Times reported, from anonymous
   sources, that **elliptic-curve** cryptography is the weakened family
@@ -139,8 +141,9 @@ items have no date and are tracked instead. **Exception:** any P-256 CA key in a
 public TLS chain we serve must be gone before the **2027-03-15** cutoff in
 Chrome, Edge, Firefox and Apple's OSes (Apple's covers S/MIME and client
 certificates too), and a P-256 **root** before Windows's **2027-02-23** (checklist item 65). A
-certificate under a **Google Trust Services** P-256 intermediate doesn't wait
-for either date: GTS may revoke those sooner, so replace it now.
+certificate under a **Google Trust Services** P-256 intermediate (WE1 to
+WE5) must renew onto a P-384 or RSA one before GTS stops issuing from them on
+2027-01-11: check the served chain after the next renewal.
 
 This is the NIST-default baseline. CNSA 2.0 (ML-KEM-1024, ML-DSA-87, AES-256,
 SHA-384) is stricter and binds only National Security Systems. If a project

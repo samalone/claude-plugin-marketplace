@@ -99,13 +99,31 @@ holds.
       until 2029-02-20). *(reported by vigilant via maintenance, 2026-12-08)*
       **Google gets no exemption: GTS is retiring them itself.** Its notices
       name no intermediate, but cover every GTS P-256 one (sources.md, Google
-      Trust Services). *(via Duet, 2026-12-12)*
-      - **Replace the certificate now, not at its renewal.** GTS "will revoke
-        all P-256 intermediates on or before March 15, 2027", and elsewhere
-        says "in the near future", so they can go before Chrome's date.
-        Subscribers "should replace them as soon as possible". GTS doesn't
-        say which clients reject a certificate once its intermediate is
-        revoked: treat the revocation as the day it stops working.
+      Trust Services). *(via Duet, 2026-12-12)* Its transition plan in
+      Mozilla bug 2104141 names them: **WE1 to WE5**, all P-256 (WE1 to WE4
+      under GTS Root R4, WE5 under R3). *(via Duet, 2026-12-18)*
+      - **The schedule** (bug 2104141, 2026-12-14): new **P-384**
+        intermediates **WE6 to WE9** (under GTS Root R4) replace WE1 to WE4,
+        and **WE10** (under R3) replaces WE5. Their certificates were due on
+        2026-12-15, to become "the default issuers on or around 2026-12-18",
+        with "production deployment ... in late December 2026". Issuance
+        from WE1 to WE5 stops "no later than 2027-01-11" (the same comment's
+        burndown table says 2027-01-14; plan for the earlier date).
+        Revocation is planned for **2027-03-15**, and GTS counts no
+        certificate under them valid past that date.
+      - **Make sure the next renewal leaves WE1 to WE5,** and check the
+        served chain afterwards. A certificate under them expires before
+        2027-03-15 anyway (60 days from a 2027-01-11 stop at most), so the
+        risk is a renewal that fails or lands on a P-256 intermediate again,
+        not the old certificate itself. Renewing early, once GTS's new
+        intermediates are the default, settles it. GTS doesn't say which
+        clients reject a certificate once its intermediate is revoked: treat
+        2027-03-15 as the day anything left stops working.
+      - **The GlobalSign cross-signs go.** WE1 to WE4 are also cross-signed
+        under GlobalSign ECC Root CA - R4, a P-256 root; GTS won't replace
+        those cross-signs and will discontinue that root. A chain that
+        reaches GTS through GlobalSign R4 rather than GTS Root R4 must stop
+        doing so.
       - **Their ECDSA certificates are capped at 60 days, not 90,** due
         "before December 12, 2026". An ACME order that asks for more than
         60 days is rejected, so remove any explicit 90-day request (in
@@ -115,15 +133,20 @@ holds.
         from the certificate's real validity, with ARI or at about day 40.
         Not seen on the wire yet: on 2026-12-12 givebutter.com's WE1
         certificate, issued 2026-12-07, still ran 90 days.
-      - **The way off is an RSA-3072 leaf key** (D-10). GTS's RSA issuance
-        and lifetimes are unchanged, its RSA intermediates are 2048-bit,
-        which Chrome's rule doesn't touch, and it issues for 3072- and
-        4096-bit leaf keys. An ECDSA key keeps getting a P-256 intermediate
-        [model: GTS picks the intermediate by leaf key type], and GTS gives
-        no date for a P-384 one.
-      - **GTS "may temporarily stop ECDSA issuance"** until its P-384+
-        intermediates exist. A setup that can only request ECDSA from GTS
-        may then fail to renew at all.
+      - **Two ways off.** An ECDSA leaf key moves to a P-384 intermediate
+        once WE6 to WE10 are the default [model: GTS picks the intermediate
+        by leaf key type]. D-10 still prefers an **RSA-3072 leaf key** at
+        renewal: GTS's RSA lifetimes are unchanged and it issues for 3072-
+        and 4096-bit leaf keys. Its RSA intermediates WR1 to WR4 are
+        2048-bit, which Chrome's rule doesn't touch; GTS will replace "most"
+        of them with RSA-4096 ones (WR6 to WR9, under GTS Root R1), no date
+        given. Don't pin intermediates either way.
+      - **An ECDSA pause:** the 2026-12-03 notice said GTS "may temporarily
+        stop ECDSA issuance" until P-384+ intermediates exist. The
+        transition plan mentions no pause and gives no date for one, nor
+        for ECDSA issuance resuming if one happens. A setup that can only
+        request ECDSA from GTS may fail to renew during one: watch the
+        renewal.
       - Where a platform gets the GTS certificate for you, such as a CDN or a
         managed load balancer [model], you can't change the key type: check
         the served chain, and ask the provider what it will do and when.

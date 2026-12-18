@@ -266,10 +266,46 @@ the top, with the date read.
   is revoked; when the P-384+ intermediates arrive or what they are called;
   that the 60-day cap has taken effect (the notice is in the future tense);
   or anything about Chrome's rule, Microsoft, or certificates Google
-  obtains for customers of its own products.
+  obtains for customers of its own products. Bug 2104141, below, answers
+  the intermediates, the P-384 replacements and the cap.
 - **On the wire, 2026-12-12:** givebutter.com (WE1, issued 2026-12-07) and
   www.google.com (WE2, issued 2026-11-30) both carry certificates issued
   before the cap was due, running 90 and 84 days. Neither shows the cap yet.
+
+## Google Trust Services: P-256 transition plan, Mozilla bug 2104141 (2026-12-14)
+
+- **Read:** 2026-12-18, after Duet reported it.
+  https://bugzilla.mozilla.org/show_bug.cgi?id=2104141 ("Google Trust
+  Services: Status of the transition away from P-256 TLS CA keys
+  [INFORMATION SHARING]"). Comment 0 (2026-12-10) is the Chrome Root
+  Program asking for a transition plan and burndown updates; comment 1
+  (2026-12-14) is GTS's answer.
+- **Says:**
+  - **Named:** WE1 to WE4 are ECDSA P-256, also cross-signed under
+    GlobalSign ECC Root CA - R4 (P-256); WE5 is P-256 under GTS Root R3.
+    "Issuance from P-256 intermediates (WE1 through WE5) will stop no later
+    than 2027-01-11." AE1 (Signed HTTP Exchange) stopped in October 2026.
+  - **Replacements:** "The new intermediate CA keys were generated on
+    2026-12-10. New CA certificates will be issued on 2026-12-15 and they
+    will become the default issuers on or around 2026-12-18." WE6 to WE9,
+    ECDSA P-384 under GTS Root R4 (P-384), "will replace WE1 through WE4";
+    WE10, P-384 under GTS Root R3, replaces WE5; "production deployment of
+    WE6 through WE10 in late December 2026". The GlobalSign cross-signs
+    "will not be replaced", and that root "will be discontinued".
+  - **RSA:** "We will also replace most of our RSA 2048 CAs with RSA 4096
+    CAs": WR6 to WR9 under GTS Root R1 replace WR1 to WR4.
+  - **Lifetime:** "Ahead of December 12, 2026, GTS lowered the maximum
+    validity period for certificates issued by ECDSA P-256 intermediates to
+    60 days." So all remaining P-256-chained certificates "will expire
+    naturally on or before March 15, 2027."
+  - **Burndown** (as of 2026-12-14): WE1 to WE5 each "No, planned
+    2027-01-14" for the issuance stop and "No, planned 2027-03-15" for
+    revocation, with no certificate valid past 2027-03-15. WE1 had about
+    340 million time-valid certificates, WE2 about 87,000. The next update
+    is due "on or before December 28, 2026".
+- **Doesn't say:** why the plan's issuance stop (2027-01-11) and the
+  burndown's (2027-01-14) differ; when the RSA-4096 intermediates go live;
+  or anything about pausing or resuming ECDSA issuance.
 
 ## Microsoft: Trusted Root Program announcement and Edge blog (2026-12-04)
 
