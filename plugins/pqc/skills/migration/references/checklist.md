@@ -606,8 +606,12 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
       traffic in the clear after login.
     - Components in one app can use different SqlClients with different
       defaults (EF on one, a backup tool on the other).
-    - No working probe recipe yet: `openssl s_client -alpn tds/8.0` got EOF
-      from Azure SQL.
+    - **Probe recipe (Azure SQL):** `openssl s_client -connect
+      X.database.windows.net:1433 -servername X -alpn tds/8.0` (OpenSSL 4.1)
+      completes TLS 1.3 and returns ALPN `tds/8.0`; the SNI must be given. It
+      negotiated secp384r1, not the hybrid, so Azure SQL is classical on the
+      wire even over TDS 8 *(providence, 2026-12-18; corrects an earlier "got
+      EOF")*.
 55. **CAPI keys and RSA-OAEP with SHA-1.**
     `RSACryptoServiceProvider.Encrypt(data, true)` is OAEP with SHA-1. CAPI
     (`CspParameters`) key containers will never get PQC. Check machine-key
@@ -637,6 +641,23 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
 60. **IIS and Azure App Service:** TLS 1.2 is often still accepted beside the
     1.3 hybrid, and hosts on one domain can differ (the API host was PQ, the
     www host X25519 only). Probe each hostname.
+    - **Inbound and outbound differ on App Service.** Its front ends
+      (`*.azurewebsites.net`, `scm`, custom domains with managed certificates)
+      negotiate the hybrid, but an app's *outbound* calls use the container's
+      TLS library. The Linux built-in stack `DOTNETCORE|10.0` is Ubuntu 24.04.5
+      with OpenSSL 3.0.13: no ML-KEM, so every outbound .NET call is classical,
+      even to hybrid-capable servers. Check inside the container
+      (`az webapp create-remote-connection`, then ssh; `openssl version`), not
+      on the front end. A custom container on an OpenSSL 3.5+ base is the fix
+      to evaluate. *(providence, 2026-12-18)*
+    - The App Service managed certificate chain is RSA-2048 (GeoTrust TLS RSA
+      CA G1 under DigiCert Global Root G2), so item 65's P-256 CA deadline
+      doesn't touch it *(providence, 2026-12-18)*.
+    - **Azure's own endpoints are classical.** login.microsoftonline.com,
+      management.azure.com, Key Vault, Application Insights ingestion and live
+      metrics all picked secp384r1 when offered the hybrid; the first two
+      *reset* a TLS 1.3 hello offering only X25519MLKEM768 and X25519, so a
+      client restricted to those groups can't reach them. See platforms.md.
 61. **Azure, in infrastructure repos:** TDE protector (service-managed AES vs
     a customer-managed RSA key in Key Vault), Always Encrypted column master
     keys (RSA-OAEP), Key Vault key types, App Service and Front Door minimum
