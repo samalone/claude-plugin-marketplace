@@ -155,7 +155,7 @@ BD_MIN=1.3.0
 # The newest release these checks were actually exercised against. Newer is
 # allowed — refusing it would strand the tool on every bd upgrade — but it is
 # reported, because "the parsing still works" is an assumption above this line.
-BD_VERIFIED=1.3.4
+BD_VERIFIED=1.4.0
 
 # ver_lt <a> <b> — 0 (true) when a < b, comparing dot-separated numeric fields.
 # A non-numeric suffix (1.3.0-rc1) degrades to 0 for that field, which orders a
@@ -217,6 +217,46 @@ f_fail() { record FAIL "$1" "$2"; }
 f_warn() { record WARN "$1" "$2"; }
 f_info() { record INFO "$1" "$2"; }
 f_stop() { record STOP "$1" "$2"; }
+
+# report_and_exit — render the findings (text or JSON) and exit 0/1/2. A
+# function so the consent gate in section 1 can end the audit early.
+report_and_exit() {
+    n_of() { grep -c "^$1	" "$FINDINGS" 2>/dev/null || true; }
+    N_OK=$(n_of OK);   N_FAIL=$(n_of FAIL); N_WARN=$(n_of WARN)
+    N_INFO=$(n_of INFO); N_STOP=$(n_of STOP)
+
+    if [ "$OUT" = json ]; then
+        jq -Rs --arg project "$PROJECT" --arg root "$REPO_ROOT" \
+              --arg bd "$BDVER" --arg mode "$MODE" --arg db "$DB" '
+            {
+              project: $project, repo_root: $root, bd_version: $bd,
+              mode: $mode, database: $db,
+              findings: (split("\n") | map(select(length > 0) | split("\t")
+                         | {status: .[0], id: .[1], message: .[2]})),
+            }
+            | .summary = (reduce .findings[] as $f ({};
+                  .[$f.status] = ((.[$f.status] // 0) + 1)))
+        ' "$FINDINGS"
+    else
+        printf '\n%s — bd %s, %s mode%s\n' \
+            "$PROJECT" "${BDVER:-?}" "${MODE:-?}" "${DB:+, database $DB}"
+        printf '%s\n' "----------------------------------------------------------------------"
+        while IFS=$'\t' read -r st id msg; do
+            printf '[%-4s] %-38s %s\n' "$st" "$id" "$msg"
+        done < "$FINDINGS"
+        printf '%s\n' "----------------------------------------------------------------------"
+        printf 'ok %s · drift %s · warn %s · stop %s · info %s\n' \
+            "$N_OK" "$N_FAIL" "$N_WARN" "$N_STOP" "$N_INFO"
+        if [ "${N_STOP:-0}" -gt 0 ]; then
+            printf '\nSTOP conditions present — do not let a repair pass run here until they are resolved.\n'
+        fi
+        printf '\nRead-only: nothing was changed.\n'
+    fi
+
+    [ "${N_STOP:-0}" -gt 0 ] && exit 2
+    [ "${N_FAIL:-0}" -gt 0 ] && exit 1
+    exit 0
+}
 
 # ===========================================================================
 # 1. Locate the project
@@ -307,6 +347,49 @@ if [ "$MODE" = server ]; then
         *)       f_warn "server.state" "$_srv — doctor and \`bd sql\` need it up (\`bd dolt start\`)" ;;
     esac
 fi
+
+# --- the 1.4 consent gate --------------------------------------------------
+# bd 1.4.0 refuses a store a 1.3.x bd created until an operator consents to a
+# ONE-WAY schema migration (v66 -> v74). In embedded mode the refusal covers
+# reads too, and every bd-derived check below then misreports: `bd dolt remote
+# list` reads as "no remote", `bd config get` as "not set", and `bd migrate
+# --inspect` as "Registered Migrations: 0" plus a version mismatch — exactly
+# the harmless-stamp shape schema.state would FAIL, because 1.4 registers its
+# migrations nowhere `--inspect` shows them (measured on 1.4.0, both modes).
+# The refusal's own JSON is the reliable signal: `bd list --json` prints a
+# `migrate_consent` object naming the current, required and pending schema.
+# Neither bare `bd migrate` nor `--inspect`/`--dry-run` consents, so nothing
+# here can migrate; the audit stops and leaves the decision to the operator.
+_gate=$(bd list --json 2>&1) || true
+case "$_gate" in
+    *'"migrate_consent"'*)
+        _gj=$(sed -n '/^{/,$p' <<<"$_gate")
+        _gcur=$(jq -r '.migrate_consent.current_version // "?"' <<<"$_gj" 2>/dev/null) || _gcur="?"
+        _greq=$(jq -r '.migrate_consent.required_version // "?"' <<<"$_gj" 2>/dev/null) || _greq="?"
+        _gpend=$(jq -r '.migrate_consent.pending // "?"' <<<"$_gj" 2>/dev/null) || _gpend="?"
+        f_stop "schema.consent" "bd $BDVER refuses this store until it is migrated: schema v$_gcur -> v$_greq, $_gpend pending migration(s), ONE-WAY (bd 1.3.x must never open it afterwards). The operator's decision, never an agent's or --apply's: back up outside .beads/ with the OLD bd first, then \`bd migrate schema\`, bare \`bd migrate\` (records the version), \`bd recompute-blocked\`, \`bd hooks install\`, and a locked push. See the skill's 1.4 upgrade section."
+        f_info "audit.skipped" "every other check reads through bd, which refuses this store, so they were skipped rather than reported wrong; re-run after the migration"
+        if [ "$APPLY" = 1 ]; then
+            printf '\nREFUSING to apply: bd %s needs a one-way schema migration first (v%s -> v%s). That is the operator'"'"'s decision; --apply never migrates.\n' "$BDVER" "$_gcur" "$_greq"
+            exit 2
+        fi
+        report_and_exit ;;
+    *'"schema_skew"'*)
+        # The reverse: a store a NEWER bd migrated, opened by this older one
+        # (1.3.4 on a v74 store, measured). Its hint offers
+        # BD_IGNORE_SCHEMA_SKEW, which must never be taken: an older bd on a
+        # migrated store is unsafe, and does not always refuse.
+        _gj=$(sed -n '/^{/,$p' <<<"$_gate")
+        _gcur=$(jq -r '.schema_skew.current_version // "?"' <<<"$_gj" 2>/dev/null) || _gcur="?"
+        _greq=$(jq -r '.schema_skew.required_version // "?"' <<<"$_gj" 2>/dev/null) || _greq="?"
+        f_stop "schema.skew" "this store is at schema v$_gcur, ahead of what bd $BDVER knows (v$_greq): a newer bd migrated it. Upgrade bd (check \`brew list --pinned\`); never use BD_IGNORE_SCHEMA_SKEW or an older bd on it."
+        f_info "audit.skipped" "every other check reads through bd, which refuses this store, so they were skipped rather than reported wrong"
+        if [ "$APPLY" = 1 ]; then
+            printf '\nREFUSING to apply: this store is ahead of bd %s (schema v%s). Upgrade bd first.\n' "$BDVER" "$_gcur"
+            exit 2
+        fi
+        report_and_exit ;;
+esac
 
 # ===========================================================================
 # 2. Schema / version state
@@ -426,12 +509,12 @@ fi
 # a map — so has() on each is an exact test. Flat wins when both are present,
 # matching bd's own precedence (verified on 1.2.2, still so on 1.3.4).
 #
-# Since 1.3.1 (#6578) `bd config set <dotted.key>` always writes the nested
-# form and deletes a flat line for the same key, so a `set` collapses a "both"
-# file to one nested key, and `unset` comments out the nested line rather than
-# uncovering a flat shadow (measured on 1.3.4). Hand edits and other tools can
-# still produce "both", and bd still reads the flat value first, so the check
-# stays.
+# 1.3.1 through 1.3.x (#6578): `bd config set <dotted.key>` always writes the
+# nested form and deletes a flat line for the same key. 1.4.0 reverses that: it
+# updates an existing flat key in place, and `bd doctor` warns when both
+# spellings exist. So on 1.4 a `set` no longer collapses a "both" file, and the
+# only reliable repair is set_yaml_key below (or a hand edit). bd still reads
+# the flat value first, so the check stays.
 #
 # Note: never use yq's `//` to supply a default here. `."export.auto" // "X"`
 # returns "X" for a key that is present and set to `false`, because `//` treats
@@ -461,7 +544,7 @@ check_yaml_key() {   # <dotted.key> <wanted-value> <why-explicit>
     st=$(yaml_state "$key"); pres=${st%%$'\t'*}; val=${st#*$'\t'}
     case "$pres" in
         both)
-            f_fail "config.$key" "AMBIGUOUS — present as both a flat dotted key and a nested child (flat='$val' wins, nested differs or duplicates). Repair with \`bd config set $key <value>\`, which on bd 1.3.1+ deletes the flat line and leaves one nested key (or hand-edit to a single form)." ;;
+            f_fail "config.$key" "AMBIGUOUS — present as both a flat dotted key and a nested child (flat='$val' wins, nested differs or duplicates). --apply collapses it to the single flat key bd reads first (\`bd config set\` no longer does on 1.4: it edits the flat line in place and leaves the nested one)." ;;
         absent)
             f_fail "config.$key" "not set${why:+ — $why}; want an explicit $want" ;;
         *)
@@ -720,6 +803,25 @@ else
     f_info "gitignore.dolt-server-config" "not ignored, but embedded mode and no such file"
 fi
 
+# http_target.json / http_local_metadata.json — bd 1.4's (experimental) http
+# backend writes these into .beads/, and 1.4's doctor wants both ignored
+# ("Outdated .beads/.gitignore (missing required patterns)"). Workspaces made
+# by an older bd lack them, and embedded mode has no doctor to add them.
+HTTP_SIDECARS="http_target.json http_local_metadata.json"
+if ver_lt "$BDVER" 1.4.0; then
+    :
+else
+    _miss=""
+    for _f in $HTTP_SIDECARS; do
+        is_ignored "$(relp "$BEADS_DIR/$_f")" || _miss="$_miss $_f"
+    done
+    if [ -z "$_miss" ]; then
+        f_ok "gitignore.http-sidecars" "ignored"
+    else
+        f_fail "gitignore.http-sidecars" "not ignored:$_miss — append to .beads/.gitignore (bd 1.4 requires them; workspaces made by older bd lack them)"
+    fi
+fi
+
 # The database and the machine credential must never be committed.
 for _p in "$DATA_DIR" "$REPO_ROOT/.beads-credential-key" "$BEADS_DIR/.beads-credential-key"; do
     [ -n "$_p" ] || continue
@@ -925,6 +1027,7 @@ config.doctor.suppress.cursor-integration
 files.issues-jsonl
 files.interactions-jsonl
 gitignore.dolt-server-config
+gitignore.http-sidecars
 gitignore.untracked
 agents.optout
 agents.block
@@ -1190,6 +1293,14 @@ apply_one() {
         append_line "$BEADS_DIR/.gitignore" 'dolt-server-config.yaml'
         did "added 'dolt-server-config.yaml' to .beads/.gitignore (bd before 1.3.1 omitted it from its pattern list)" ;;
 
+    gitignore.http-sidecars)
+        local f
+        for f in $HTTP_SIDECARS; do
+            is_ignored "$(relp "$BEADS_DIR/$f")" && continue
+            append_line "$BEADS_DIR/.gitignore" "$f"
+            did "added '$f' to .beads/.gitignore (bd 1.4 requires it)"
+        done ;;
+
     gitignore.untracked)
         # bd maintains .beads/.gitignore and the project .gitignore from its own
         # requiredPatterns, append-only on an existing file, so delegating is
@@ -1347,38 +1458,4 @@ fi
 # ===========================================================================
 # 10. Report
 # ===========================================================================
-n_of() { grep -c "^$1	" "$FINDINGS" 2>/dev/null || true; }
-N_OK=$(n_of OK);   N_FAIL=$(n_of FAIL); N_WARN=$(n_of WARN)
-N_INFO=$(n_of INFO); N_STOP=$(n_of STOP)
-
-if [ "$OUT" = json ]; then
-    jq -Rs --arg project "$PROJECT" --arg root "$REPO_ROOT" \
-          --arg bd "$BDVER" --arg mode "$MODE" --arg db "$DB" '
-        {
-          project: $project, repo_root: $root, bd_version: $bd,
-          mode: $mode, database: $db,
-          findings: (split("\n") | map(select(length > 0) | split("\t")
-                     | {status: .[0], id: .[1], message: .[2]})),
-        }
-        | .summary = (reduce .findings[] as $f ({};
-              .[$f.status] = ((.[$f.status] // 0) + 1)))
-    ' "$FINDINGS"
-else
-    printf '\n%s — bd %s, %s mode%s\n' \
-        "$PROJECT" "${BDVER:-?}" "${MODE:-?}" "${DB:+, database $DB}"
-    printf '%s\n' "----------------------------------------------------------------------"
-    while IFS=$'\t' read -r st id msg; do
-        printf '[%-4s] %-38s %s\n' "$st" "$id" "$msg"
-    done < "$FINDINGS"
-    printf '%s\n' "----------------------------------------------------------------------"
-    printf 'ok %s · drift %s · warn %s · stop %s · info %s\n' \
-        "$N_OK" "$N_FAIL" "$N_WARN" "$N_STOP" "$N_INFO"
-    if [ "${N_STOP:-0}" -gt 0 ]; then
-        printf '\nSTOP conditions present — do not let a repair pass run here until they are resolved.\n'
-    fi
-    printf '\nRead-only: nothing was changed.\n'
-fi
-
-[ "${N_STOP:-0}" -gt 0 ] && exit 2
-[ "${N_FAIL:-0}" -gt 0 ] && exit 1
-exit 0
+report_and_exit

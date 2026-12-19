@@ -36,6 +36,14 @@ sleep "${BDS_SLEEP:-0}"
 echo "end $$" >> "$BDS_LOG"
 # BDS_STOMP: fail the way bd sync's pull does when the remote head still
 # tracks a table local now ignores (verbatim shape of the Succubus error).
+if [ -n "${BDS_CONSENT:-}" ]; then
+    printf 'This database is at schema v66; this bd release uses schema v74.\nbd no longer upgrades a database automatically (see the release notes).\n  Scripted/CI consent: BD_ALLOW_MIGRATE=1 bd <command>\n' >&2
+    exit 1
+fi
+if [ -n "${BDS_SKEW:-}" ]; then
+    printf 'Error: schema version mismatch: database is at v74, binary knows up to v66 (8 migrations ahead)\n' >&2
+    exit 1
+fi
 if [ -n "${BDS_STOMP:-}" ]; then
     printf 'Error: sync failed: pull: dolt pull failed: Error 1105 (HY000): error: local changes would be stomped by merge:\n\tevents\n Please commit your changes before you merge.: exit status 1\n' >&2
     exit 1
@@ -95,6 +103,21 @@ dead_pid() { sh -c 'exit 0' & local p=$!; wait "$p"; echo "$p"; }
     [[ "$output" == *"never force-push"* ]]
     [ "$(grep -c '^push ' "$BDS_LOG")" -eq 1 ]   # one plain push, no retry
     [ ! -e "$LOCK" ]
+}
+
+@test "bd-sync: bd 1.4's migration refusal is named, and never acted on" {
+    BDS_CONSENT=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ONE-WAY schema migration"* ]]
+    [[ "$output" == *"do NOT run"* ]]
+    ! grep -q '^push ' "$BDS_LOG"
+}
+
+@test "bd-sync: a store a newer bd migrated is named, and the skew override forbidden" {
+    BDS_SKEW=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"NEWER bd"* ]]
+    [[ "$output" == *"Do NOT set BD_IGNORE_SCHEMA_SKEW"* ]]
 }
 
 @test "bd-sync: an ordinary exit 1 does not trigger the push fallback" {

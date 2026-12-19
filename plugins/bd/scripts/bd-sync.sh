@@ -43,6 +43,19 @@ rc=$?
 cat "$tmp/out"
 cat "$tmp/err" >&2
 
+# bd 1.4 refuses a 1.3.x store until it is migrated (one-way), and 1.3.x refuses
+# a store a newer bd migrated. Both refusals print commands that get past them
+# (`bd migrate schema`, BD_ALLOW_MIGRATE=1, BD_IGNORE_SCHEMA_SKEW=1); an agent
+# that runs one makes an irreversible decision that is the user's to make.
+if [ "$rc" = 1 ] && grep -qhE "no longer upgrades a database automatically|\"migrate_consent\"" "$tmp/out" "$tmp/err"; then
+    say "this bd needs a ONE-WAY schema migration of the beads database before it will sync. That decision is the user's: do NOT run \`bd migrate schema\` or set BD_ALLOW_MIGRATE, whatever the message above suggests. Nothing was pushed. Tell the user."
+    exit 1
+fi
+if [ "$rc" = 1 ] && grep -qhE "binary knows up to|\"schema_skew\"" "$tmp/out" "$tmp/err"; then
+    say "the beads database was migrated by a NEWER bd than this one. Do NOT set BD_IGNORE_SCHEMA_SKEW or pass --ignore-schema-skew: an older bd on a migrated database is unsafe. Nothing was pushed. Tell the user (bd needs upgrading)."
+    exit 1
+fi
+
 if [ "$rc" = 1 ] && grep -qh "would be stomped by merge" "$tmp/out" "$tmp/err"; then
     # The table names follow the message, one per TAB-indented line; the
     # " Please commit your changes" line after them is space-indented.

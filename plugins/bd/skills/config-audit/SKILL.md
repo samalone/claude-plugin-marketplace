@@ -318,6 +318,41 @@ re-verify a surprising finding against `bd <command> --help`, then bump
   reads the Dolt history that both commands rewrite.
     - Note that `bd migrate schema` (the DDL subcommand) takes **no**
       `--dry-run` flag; `bd migrate --inspect` is the inspection path.
+- **bd 1.4 is a ONE-WAY upgrade, and `--inspect` cannot see it.** 1.4.0
+  refuses a store a 1.3.x bd created, reads included in embedded mode, until
+  an operator consents with `bd migrate schema` (schema v66 to v74). Under 1.4,
+  `bd migrate --inspect` on such a store reports `Registered Migrations: 0` plus
+  a version mismatch: the same shape as a harmless stamp. It looks the same
+  again right *after* the migration, because the recorded version stays at
+  1.3.x until a bare `bd migrate` (beads #7283). The reliable signal is the
+  refusal's JSON (`bd list --json` carries a `migrate_consent` object), and the
+  audit reports it as the single STOP `schema.consent` and skips everything
+  else, since every other check would misread the refusal. The reverse, bd
+  1.3.x on a store 1.4 migrated, is the STOP `schema.skew`; never take its
+  `BD_IGNORE_SCHEMA_SKEW` hint. Neither bare `bd migrate` nor `--inspect` or
+  `--dry-run` consents, so the audit cannot migrate by accident. The upgrade,
+  done by me or with my explicit go-ahead, one project at a time (the
+  release notes' one-clone-migrates rule is moot while this Mac holds the only
+  clone of each project; worktrees share one database):
+    1. With the **old** bd: `bd-sync.sh`, so the remote holds everything (its
+       fallback clears a remote stuck behind 0062). Then a backup **outside**
+       `.beads/`: `bd backup init <path>` once, `bd backup sync`, plus
+       `bd export --all -o <path>`. `.beads/backup` is not a rollback point:
+       a 1.4 command can overwrite it with the migrated database.
+    2. Install the new bd (beads is `brew pin`ned at 1.3.4 so a `brew upgrade`
+       of dolt cannot pull it in: `brew unpin beads && brew upgrade beads`).
+       Make sure `BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` are unset.
+       Server mode needs Dolt 2.6.0+: restart each server
+       (`bd dolt stop && bd dolt start`) so none runs an old binary.
+    3. `bd migrate schema` (the consent; it prints `Schema already at v74`),
+       then bare `bd migrate` (records the version), `bd recompute-blocked`,
+       `bd hooks install` (server-mode doctor otherwise warns the hooks are
+       outdated), and a push through `bd-sync.sh`.
+    4. Run the audit: `--apply` adds the two `.gitignore` patterns 1.4 wants
+       (`gitignore.http-sidecars`) and, if step 3 skipped it, the version
+       stamp.
+  Never let an agent run step 3 or set a consent variable because a refusal
+  printed one: `bd-sync.sh` names both refusals and says so.
 - If a *real* (non-zero-count) migration is pending:
     - If the database has **no remote** (single local copy, my common case):
       it's safe to migrate here. Take the durability step above (`bd backup
@@ -832,8 +867,8 @@ Set each, then confirm with `bd config get`:
 - **Remote freshness: a clean working set plus an existing `refs/dolt/data`
   does NOT prove the remote is current.** Succubus passed both checks
   (2026-12-19) while its remote sat five months and 106 commits behind. A
-  migration had moved `events` into `dolt_ignore` (probably the one behind
-  beads #7039 / 0062, unconfirmed). The remote's head predated it and still
+  migration had moved `events` into `dolt_ignore` (0062, which registers the
+  `events` pattern there; confirmed by the bd 1.4.1 changelog). The remote's head predated it and still
   tracked `events`. `dolt pull` refuses to merge over an ignored table that
   holds local rows: `local changes would be stomped by merge: events`. It
   refuses even when the remote is a strict ancestor and the merge would be a

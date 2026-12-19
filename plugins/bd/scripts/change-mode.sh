@@ -282,7 +282,10 @@ cmd_switch() {
     # simply never reached, because the `cp -R` path has never failed in
     # practice (ten switches on 2026-09-17, all via cp). Left as-is rather than
     # fixed blind: see the TODO at transfer_via_bootstrap.
-    case "$_ver" in 1.1.*|1.2.*|1.3.*) ;; *) die "this script is verified for bd 1.1.x-1.3.x; found: ${_ver:-unknown} — re-verify the commands above before widening this gate" ;; esac
+    # Re-verified on 1.4.0 2026-12-19: the change-mode bats suite passes with a
+    # 1.4.0 binary on PATH against stores 1.4.0 created. A 1.3.x store under
+    # 1.4 is refused by bd's own consent gate before this script can act on it.
+    case "$_ver" in 1.1.*|1.2.*|1.3.*|1.4.*) ;; *) die "this script is verified for bd 1.1.x-1.4.x; found: ${_ver:-unknown} — re-verify the commands above before widening this gate" ;; esac
     [ "$BACKEND" = dolt ] || die "backend is '$BACKEND', expected 'dolt'"
     case "$CUR" in embedded|server) ;; *) die "unexpected current dolt_mode: '$CUR'";; esac
 

@@ -23,6 +23,12 @@ audit() {
     run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network $*"
 }
 
+# ver_lt_bd <v> — true when the bd on PATH is older than <v>.
+ver_lt_bd() {
+    eval "$(sed -n '/^ver_lt() {/,/^}/p' "$CONFIG_AUDIT")"
+    ver_lt "$(bd version | awk '{print $3; exit}')" "$1"
+}
+
 # finding <id> — the reported line for one check id (empty if not reported).
 finding() { printf '%s\n' "$output" | grep -E "^\[[A-Z ]+\] +$1 " || true; }
 
@@ -407,8 +413,13 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
     ( cd "$PROJECT/.beads/embeddeddolt/$BDT_DB" \
         && dolt sql -q "UPDATE issues SET is_blocked = 1 WHERE id = '$b'" >/dev/null \
         && dolt add -A && dolt commit -m "plant stale is_blocked" >/dev/null )
-    run bash -c "cd '$PROJECT' && bd ready --json | jq -r '.[].id'"
-    [[ "$output" != *"$b"* ]]                       # the bug: hidden from ready
+    # The bug: hidden from ready. bd 1.4 stopped trusting a stale flag in
+    # `bd ready`, so there the bead shows anyway; the stored flag is still
+    # wrong, and the recompute below must still correct it.
+    if ver_lt_bd 1.4.0; then
+        run bash -c "cd '$PROJECT' && bd ready --json | jq -r '.[].id'"
+        [[ "$output" != *"$b"* ]]
+    fi
 
     apply --yes
     [[ "$output" == *"corrected 1 stale is_blocked flag"* ]]
@@ -707,4 +718,46 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
     [[ "$output" == "1,1,"* ]]
     run dolt push origin main                     # and a plain push is refused
     [ "$status" -ne 0 ]
+}
+
+# =============================================================================
+# The bd 1.4 consent gate
+# =============================================================================
+
+# bd 1.4.0 refuses a 1.3.x store until an operator consents to a one-way
+# migration, and every bd-derived check then misreads the refusal (no remote,
+# keys not set, a harmless "version stamp"). A stub `bd` that answers
+# `list --json` with 1.4.0's real refusal stands in for a 1.3.x store, since
+# CI has only one bd.
+@test "config-audit: a store bd refuses until migrated is one STOP, and --apply never migrates" {
+    make_project
+    local real bin; real=$(command -v bd); bin="$PROJECT.bin"
+    mkdir -p "$bin"
+    cat > "$bin/refusal.txt" <<'JSON'
+This database is at schema v66; this bd release uses schema v74.
+{
+  "error": "database schema is at v66; this bd requires v74 (8 pending migration(s)), and bd no longer migrates a database without explicit consent",
+  "migrate_consent": {"current_version": 66, "required_version": 74, "pending": 8, "severity": "blocking", "options": []}
+}
+JSON
+    {
+        echo '#!/usr/bin/env bash'
+        echo "if [ \"\$1\" = list ] && [ \"\${2:-}\" = --json ]; then cat '$bin/refusal.txt' >&2; exit 1; fi"
+        echo "if [ \"\$1\" = migrate ] && [ -z \"\${2:-}\" ]; then echo ran >> '$bin/log'; fi"
+        echo "exec '$real' \"\$@\""
+    } > "$bin/bd"
+    chmod +x "$bin/bd"
+
+    run bash -c "cd '$PROJECT' && PATH='$bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$status" -eq 2 ]
+    [ "$(status_of schema.consent)" = STOP ]
+    [[ "$(finding schema.consent)" == *"v66 -> v74, 8 pending"* ]]
+    [ -z "$(finding remote.present)" ]        # skipped, not misreported
+    [ -z "$(finding schema.state)" ]
+
+    run bash -c "cd '$PROJECT' && PATH='$bin':\$PATH '$CONFIG_AUDIT' --no-network --apply --yes"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"--apply never migrates"* ]]
+    [ ! -e "$bin/log" ]
+    rm -rf "$bin"
 }

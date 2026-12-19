@@ -109,8 +109,8 @@ jobs:
           v=$(bd version | awk '{print $3; exit}')
           echo "bd $v"
           case "$v" in
-            1.1.*|1.2.*|1.3.*) ;;
-            *) echo "::error::change-mode.sh is verified for bd 1.1.x-1.3.x but the runner has $v — re-verify the bd commands it depends on, then widen the gate in BOTH plugins/bd/scripts/change-mode.sh and this workflow"; exit 1 ;;
+            1.1.*|1.2.*|1.3.*|1.4.*) ;;
+            *) echo "::error::change-mode.sh is verified for bd 1.1.x-1.4.x but the runner has $v — re-verify the bd commands it depends on, then widen the gate in BOTH plugins/bd/scripts/change-mode.sh and this workflow"; exit 1 ;;
           esac
 
       # The gate above duplicates the one inside change-mode.sh, and a widened
