@@ -680,9 +680,13 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
     eval "$(sed -n '/^fresh_sql() {/,/^}/p' "$CONFIG_AUDIT")"
     local d; d="$(mktemp -d "$BD_TESTS_BASE/bdt-dolt.XXXXXX")"
     PROJECT="$d"                                  # so bdt_teardown removes it
-    export DOLT_ROOT_PATH="$d/home"; mkdir -p "$DOLT_ROOT_PATH" "$d/remote" "$d/local"
+    # The dolt home lives in bats' own temp dir, not the fixture: something in
+    # the dolt CLI rewrites $DOLT_ROOT_PATH/.dolt/config_global.json after
+    # teardown, which left an orphan fixture dir under $HOME on every run.
+    export DOLT_ROOT_PATH="$BATS_TEST_TMPDIR/dolthome"; mkdir -p "$DOLT_ROOT_PATH" "$d/remote" "$d/local"
     dolt config --global --add user.name t >/dev/null
     dolt config --global --add user.email t@example.invalid >/dev/null
+    dolt config --global --add metrics.disabled true >/dev/null
     cd "$d/local"
     q() { dolt sql -r csv -q "$1"; }
     c() { dolt add -A && dolt commit -m "$1" >/dev/null; }
