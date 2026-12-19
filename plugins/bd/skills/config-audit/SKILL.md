@@ -8,7 +8,9 @@ description: >-
     oddly or the database seems corrupted or out of date, or when I say my
     config preferences have changed. It verifies the bd version and schema, runs
     the right health checks for the storage mode, turns off issues.jsonl
-    auto-export, ensures a refs/dolt/data remote over HTTPS rather than SSH,
+    auto-export, ensures a refs/dolt/data remote over HTTPS rather than SSH
+    and checks that it is current rather than merely present (a remote frozen
+    behind local, e.g. a pull stuck on "would be stomped by merge"),
     turns dolt.auto-push off on every project, fixes the gitignores including
     the dolt-server-config.yaml pattern older bd omitted, disables the branch-polluting
     backup git-push, suppresses the bd 1.3.0 doctor warnings that describe my
@@ -40,7 +42,9 @@ For a single-user, single-machine project:
 - `interactions.jsonl` (the audit log) kept locally but untracked and gitignored
   — **not** deleted; it's a recovery trail, not a redundant snapshot.
 - A **Dolt remote** on `refs/dolt/data` (normally the same git `origin`), with
-  the first push done so the ref actually exists — and its URL over **HTTPS,
+  the first push done so the ref actually exists, **and current**: local `main`
+  not sitting on unpushed commits for days. Existing is not the same as current
+  (see "Remote freshness" in step 5). Its URL is over **HTTPS,
   never SSH**. My SSH keys are held by 1Password's agent, so they exist only
   while 1Password is unlocked and I'm at the machine; a background auto-push
   over SSH fails unpredictably depending on the lock state and whether I'm AFK.
@@ -186,15 +190,18 @@ For a single-user, single-machine project:
 
 `scripts/config-audit.sh` in this plugin (a sibling of this skill's directory,
 `${CLAUDE_PLUGIN_ROOT}/scripts/config-audit.sh`) performs steps 1–3 and 5, and
-every *check* in step 4, deterministically. **It is strictly read-only** — it
-never runs `bd config set`, never touches `.beads/`, never stages or commits, and
-never starts or stops a server — so it is always safe to run first, on any
-project, before deciding anything.
+every *check* in step 4, deterministically. **It is read-only**: it never runs
+`bd config set`, never touches `.beads/`, never stages or commits, and never
+starts or stops a server, so it is always safe to run first, on any project,
+before deciding anything. The one write is in server mode with network on: it
+runs `dolt_fetch` (under the push lock) to refresh the remote-tracking ref for
+the `remote.fresh` check. That is the same fetch every `bd sync` starts with,
+and it touches no branch, working set, or remote.
 
 ```bash
 "<plugin>/scripts/config-audit.sh"                 # report (read-only)
 "<plugin>/scripts/config-audit.sh" --json          # same findings, machine-readable
-"<plugin>/scripts/config-audit.sh" --no-network    # skip the ls-remote probe (fast sweeps)
+"<plugin>/scripts/config-audit.sh" --no-network    # skip the ls-remote probe and the fetch (fast sweeps)
 "<plugin>/scripts/config-audit.sh" --apply         # print the repair plan, change nothing
 "<plugin>/scripts/config-audit.sh" --apply --yes   # perform the repairs, then re-audit
 ```
@@ -242,6 +249,10 @@ The script deliberately does **not** decide any of these; they stay with me:
 - whether `interactions.jsonl` should start travelling, if I go multi-machine
 - moving a memory note that is stuck *inside* bd's managed block (finding the
   section's end is a content call, so this reports as WARN and is never applied)
+- a Dolt remote that has **diverged** (commits on both sides). `remote.fresh`
+  reports it as WARN, or as STOP when the stuck-pull signature is also present.
+  `--apply` only ever fast-forwards a remote that is a strict ancestor, and
+  never force-pushes
 - topping up gitignore patterns in **embedded** mode, where bd offers no
   mechanism at all — `bd doctor` is unsupported there and exits 0 anyway, and
   `bd init` refuses to re-run
@@ -507,6 +518,10 @@ Set each, then confirm with `bd config get`:
       `bd sync` or a second machine. The lock itself lives in
       `scripts/with-sync-lock.sh`, which this script's repairs and
       `change-mode.sh` push through as well.
+    - `bd-sync.sh` also makes the one repair `bd sync` cannot make for itself.
+      When the pull fails with `would be stomped by merge` (the stuck pull
+      under "Remote freshness" in step 5), it tries a plain fast-forward push
+      under the lock.
     - Report that off-machine sync relies on `bd-sync.sh` at git-push time, for every
       project rather than only server-mode ones.
 - **Gitignore: let bd own its patterns, and add the one it misses.**
@@ -814,6 +829,39 @@ Set each, then confirm with `bd config get`:
   which is also the figure to compare against `bd doctor --server`'s count.
 - `bd dolt remote list` shows the remote, its URL is HTTPS (no `ssh://`, no
   `git@`), and a `bd dolt push` succeeds.
+- **Remote freshness: a clean working set plus an existing `refs/dolt/data`
+  does NOT prove the remote is current.** Succubus passed both checks
+  (2026-12-19) while its remote sat five months and 106 commits behind. A
+  migration had moved `events` into `dolt_ignore` (probably the one behind
+  beads #7039 / 0062, unconfirmed). The remote's head predated it and still
+  tracked `events`. `dolt pull` refuses to merge over an ignored table that
+  holds local rows: `local changes would be stomped by merge: events`. It
+  refuses even when the remote is a strict ancestor and the merge would be a
+  no-op. `bd sync` pulls before pushing, so every sync failed with exit 1 and
+  nothing was pushed. The `remote.fresh` check (server mode) compares `main`
+  with `remotes/origin/main`:
+    - **ahead N, behind 0**: the remote is a strict ancestor. This is a FAIL if
+      the remote head tracks a now-ignored table (the stuck-pull signature),
+      or if the oldest unpushed commit is older than `BD_AUDIT_STALE_DAYS`
+      (default 2). Otherwise it is INFO, which is normal between syncs. The
+      repair (`--apply`, or by hand) is a **plain** push under the lock:
+      `"<plugin>/scripts/with-sync-lock.sh" bd dolt push`. Dolt rejects a
+      non-fast-forward push without `--force`, so it cannot overwrite
+      anything. Once the remote holds post-migration history, pulls stop
+      tripping.
+    - **behind > 0 as well**: the remote has diverged. That is WARN, because
+      `bd-sync.sh` merges it. With the stuck-pull signature it is STOP. Never
+      force-push and never resolve the divergence yourself; tell me.
+    - **Embedded mode** cannot be checked (`bd sql` is server-only, and the
+      `dolt` CLI is not read-only on a live store), so it reports INFO.
+      `bd-sync.sh` handles the stuck pull itself in both modes: on that exact
+      error it tries one plain push under the lock. It exits 0 if the push
+      lands, and exits 1 naming the divergence if Dolt rejects it.
+    - To check by hand in server mode, run `bd sql "call dolt_fetch('origin')"`,
+      then `select count(*) from dolt_log('remotes/origin/main..main')` (local
+      ahead) and `dolt_log('main..remotes/origin/main')` (remote ahead), and
+      check `dolt_diff_summary('main','remotes/origin/main')` for a table that
+      was `added` and matches `dolt_ignore`.
 - The git working tree is clean afterward — no stray `.beads/` modifications
   left behind.
 - The Dolt data directory (the `Data:` path from step 1),

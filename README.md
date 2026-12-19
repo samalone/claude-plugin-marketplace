@@ -110,6 +110,14 @@ Additions to the **public** beads plugin (`beads@beads-marketplace`), not a repl
 - a Dolt remote on `refs/dolt/data`, with the first push actually done, and its
   URL on HTTPS rather than SSH — SSH keys held by 1Password make background
   auto-push succeed or fail according to whether 1Password is unlocked
+- that the Dolt remote is **current**, not merely present (`remote.fresh`, server
+  mode). Local commits ahead of `remotes/origin/main` for days are a durability
+  gap. So is a remote head that still tracks a table local has since moved into
+  `dolt_ignore`: `dolt pull` then refuses ("local changes would be stomped by
+  merge"), so `bd sync` can never push. `--apply` fast-forwards an ancestor
+  remote with a plain push under the lock, and reports a diverged one instead.
+  `bd-sync.sh` makes the same fast-forward push when it meets that pull error,
+  in either mode
 - `dolt.auto-push` off on **every** project, set explicitly rather than left to
   the default — git-protocol Dolt remotes have no chunk-level upload atomicity,
   and the debounce is an unlocked read-modify-write, so even one machine running
@@ -119,10 +127,12 @@ Additions to the **public** beads plugin (`beads@beads-marketplace`), not a repl
 - schema matched to the installed `bd`, and mode-appropriate health checks
 
 The checks are performed by `scripts/config-audit.sh`. Without `--apply` it is
-**strictly read-only** — it never runs `bd config set`, touches `.beads/`,
-stages, commits, or starts a server — so it is safe to sweep across every project
-before deciding anything. `--json` emits the findings machine-readably and
-`--no-network` skips the `ls-remote` probe. Exit codes: 0 clean, 1 drift, 2 a
+**read-only**: it never runs `bd config set`, touches `.beads/`, stages,
+commits, or starts a server, so it is safe to sweep across every project before
+deciding anything. The one write is in server mode: a `dolt_fetch` that moves
+only the remote-tracking ref, as every `bd sync` does. `--json` emits the
+findings machine-readably and `--no-network` skips the `ls-remote` probe and
+that fetch. Exit codes: 0 clean, 1 drift, 2 a
 condition needing your decision (a pre-Dolt layout, a real pending migration),
 3 script error.
 

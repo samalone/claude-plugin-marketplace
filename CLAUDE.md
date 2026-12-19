@@ -80,7 +80,7 @@ shellcheck plugins/*/scripts/*.sh && shellcheck -x test/helpers/setup.bash
 bats test/                                    # ~9 min (see note below)
 ```
 
-**The suite is slow, and the cost is per-test by design.** 47 of the 104 tests
+**The suite is slow, and the cost is per-test by design.** 47 of the 110 tests
 call `make_project`, which runs a real `bd init` with a Dolt database, and 12
 use `--ready`, which also pushes to a bare origin. (`bd-sync.bats`, `pqc-gate.bats`
 and `plugin-advisor.bats` are the exceptions: no real `bd`, and they run in

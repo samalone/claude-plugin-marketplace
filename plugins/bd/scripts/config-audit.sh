@@ -6,14 +6,16 @@
 #
 #   config-audit.sh                 human-readable report (READ-ONLY)
 #   config-audit.sh --json          same findings as JSON  (READ-ONLY)
-#   config-audit.sh --no-network    skip the `git ls-remote` probe
+#   config-audit.sh --no-network    skip the `git ls-remote` probe and the dolt_fetch
 #   config-audit.sh --apply         print the repair plan, change nothing
 #   config-audit.sh --apply --yes   perform the repairs, then re-audit
 #   config-audit.sh --check-version verify the installed bd only; no project needed
 #
 # WITHOUT --apply THIS SCRIPT WRITES NOTHING. It does not run `bd config set`,
 # does not touch .beads/, does not stage or commit, and does not start or stop a
-# server. That is deliberate: the audit is meant to be safe to run across every
+# server. The one exception: unless --no-network, a server-mode audit runs
+# dolt_fetch, which moves only the remote-tracking ref (as every `bd sync`
+# does) so the remote.fresh check compares against the remote as it is now. That is deliberate: the audit is meant to be safe to run across every
 # project in one sweep before anything acts.
 #
 # `--apply` repairs only FAIL findings, only those named in REPAIR_ORDER, and
@@ -116,7 +118,7 @@ while [ $# -gt 0 ]; do
         --yes|-y)     ASSUME_YES=1 ;;
         --check-version) CHECK_VERSION=1 ;;
         -h|--help)
-            sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '3,35p' "$0" | sed 's/^# \{0,1\}//'
             exit 0 ;;
         *) die "unknown argument: $1 (try --help)" ;;
     esac
@@ -561,6 +563,112 @@ else
     f_info "remote.ref" "skipped (--no-network)"
 fi
 
+# --- remote freshness ----------------------------------------------------
+# refs/dolt/data existing says a push landed ONCE, not that the remote is
+# current, and a clean working set says nothing about unpushed commits. Both
+# passed on Succubus (2026-12-19) while its remote sat five months and 106
+# commits behind: a migration had moved `events` into dolt_ignore, the remote
+# head still tracked it, and `dolt pull` refuses to merge over an ignored table
+# that holds local rows ("local changes would be stomped by merge: events") —
+# even when the merge is a no-op because the remote is a strict ancestor.
+# `bd sync` pulls before it pushes, so it failed on every run and never pushed.
+#
+# One SELECT, because proxied-server `bd sql` runs a multi-statement string as
+# a batch and reports only "OK". `stomp` lists tables the remote head tracks
+# that local main does not and that match a live dolt_ignore pattern: the exact
+# shape that makes the pull refuse. Embedded mode has no `bd sql`, and the dolt
+# CLI is not read-only on a live store (it rewrites the manifest and takes the
+# store lock), so there it is reported as uncheckable; bd-sync.sh's fallback
+# still clears the stuck case on the next sync in either mode.
+#
+# With network on, the remote-tracking ref is refreshed first with
+# dolt_fetch, under the push lock with a short wait. That moves only
+# remotes/<remote>/<branch> — what every `bd sync` does as its first step — and
+# is the one write the read-only audit makes. Without it the tracking ref is as
+# of the last sync attempt, which on a single machine is rarely stale.
+# fresh_sql <remote-branch> <branch> — the one SELECT behind remote.fresh.
+fresh_sql() {
+    local rb=$1 br=$2
+    printf '%s' "select
+  (select count(*) from dolt_log('$rb..$br')) as ahead,
+  (select count(*) from dolt_log('$br..$rb')) as behind,
+  (select date_format(date, '%Y-%m-%d') from dolt_log('$rb') limit 1) as rhead,
+  (select coalesce(timestampdiff(day, min(date), utc_timestamp()), 0) from dolt_log('$rb..$br')) as age,
+  (select coalesce(group_concat(distinct d.to_table_name separator ' '), '')
+     from dolt_diff_summary('$br', '$rb') d
+     join dolt_ignore i on d.to_table_name like i.pattern and i.ignored
+    where d.from_table_name = '') as stomp"
+}
+
+# fresh_classify <ahead> <behind> <remote-head-date> <oldest-unpushed-days>
+#                <stomp-tables> <basis-note> <stale-days>
+# Prints "<STATUS><TAB><message>". The rule that matters: a push is offered
+# only when the remote is a strict ancestor (behind 0); divergence is never
+# FAIL, so --apply can never be asked to resolve it.
+fresh_classify() {
+    local ahead=$1 behind=$2 rhead=$3 age=$4 stomp=$5 note=$6 stale=$7 state why
+    state="local $ahead ahead, remote $behind ahead, remote head ${rhead:-?}$note"
+    why="the remote head still tracks '$stomp', which local now lists in dolt_ignore, so \`dolt pull\` refuses (\"local changes would be stomped by merge\") and \`bd sync\` can never push past it"
+    if [ "$ahead" = 0 ] && [ "$behind" = 0 ]; then
+        printf 'OK\t%s' "$state"
+    elif [ "$behind" = 0 ] && [ -n "$stomp" ]; then
+        printf 'FAIL\t%s' "$state — $why. The remote is a strict ancestor, so a plain (non-force) push fast-forwards it and overwrites nothing; --apply does that under the push lock."
+    elif [ "$behind" = 0 ] && [ "${age:-0}" -ge "$stale" ] 2>/dev/null; then
+        printf 'FAIL\t%s' "$state — the oldest unpushed commit is $age day(s) old (threshold $stale, BD_AUDIT_STALE_DAYS), so bead data is not leaving this machine. The remote is a strict ancestor; --apply fast-forwards it with a plain push under the lock."
+    elif [ "$behind" = 0 ]; then
+        printf 'INFO\t%s' "$state — unpushed commits younger than $stale day(s); normal between syncs"
+    elif [ "$ahead" != 0 ] && [ -n "$stomp" ]; then
+        printf 'STOP\t%s' "$state — DIVERGED, and $why. Needs a human: never force-push, and never resolve this divergence automatically."
+    elif [ "$ahead" != 0 ]; then
+        printf 'WARN\t%s' "$state — diverged; bd-sync.sh merges and pushes, and halts with exit 2 on a real conflict"
+    else
+        printf 'WARN\t%s' "$state — the remote has commits this clone lacks; run bd-sync.sh to pull them"
+    fi
+}
+
+STALE_DAYS=${BD_AUDIT_STALE_DAYS:-2}
+case $STALE_DAYS in ''|*[!0-9]*) die "BD_AUDIT_STALE_DAYS must be a whole number of days, not '$STALE_DAYS'" ;; esac
+FRESH_AHEAD=""; FRESH_BEHIND=""; FRESH_STOMP=""
+REMOTE_NAME=$(awk 'NF >= 2 { print $1; exit }' <<<"$_rl")
+REMOTE_NAME=$(strip_cr "$REMOTE_NAME")
+if [ -z "$REMOTE_URL" ]; then
+    :   # remote.present already FAILed
+elif [ "$MODE" != server ]; then
+    f_info "remote.fresh" "not checkable in $MODE mode (\`bd sql\` is server-only) — a clean working set and an existing refs/dolt/data do NOT prove the remote is current; bd-sync.sh pushes past the stuck-pull case itself"
+else
+    _vcj=$(bd vc status --json 2>/dev/null) || _vcj=""
+    BRANCH=$(sed -n '/^{/,$p' <<<"$_vcj" | jq -r '.branch // empty' 2>/dev/null) || BRANCH=""
+    BRANCH=${BRANCH:-main}
+    _rb="remotes/$REMOTE_NAME/$BRANCH"
+    _fetched=""
+    if [ "$NETWORK" = 1 ]; then
+        if BD_SYNC_LOCK_WAIT=10 "$SYNC_LOCK" bd sql "call dolt_fetch('$REMOTE_NAME')" >/dev/null 2>&1; then
+            _fetched=" (fetched just now)"
+        else
+            _fetched=" (fetch failed or the push lock was busy; as of the last sync attempt)"
+        fi
+    else
+        _fetched=" (as of the last sync attempt; --no-network skips the fetch)"
+    fi
+    _fr=$(bd sql --csv "$(fresh_sql "$_rb" "$BRANCH")" 2>/dev/null) || _fr=""
+    # Header line, then one data row. No field can hold a comma: counts, a
+    # date, and table names joined by spaces.
+    _frow=$(awk -F, 'NR == 1 && $1 == "ahead" { next } NF >= 5 { print; exit }' <<<"$_fr")
+    _frow=$(strip_cr "$_frow")
+    # bd sql renders '' as an empty field, the dolt CLI as "": strip quotes so
+    # an empty stomp list can never read as a table named '""'.
+    _frow=${_frow//\"/}
+    IFS=, read -r FRESH_AHEAD FRESH_BEHIND _frhead _frage FRESH_STOMP <<<"$_frow"
+    case "$FRESH_AHEAD$FRESH_BEHIND" in
+        ''|*[!0-9]*)
+            FRESH_AHEAD=""; FRESH_BEHIND=""; FRESH_STOMP=""
+            f_warn "remote.fresh" "could not compare $BRANCH with $_rb via \`bd sql\` — a never-fetched tracking ref, or the server is down. Freshness is UNKNOWN; do not read the remote as current." ;;
+        *)
+            _fc=$(fresh_classify "$FRESH_AHEAD" "$FRESH_BEHIND" "$_frhead" "$_frage" "$FRESH_STOMP" "$_fetched" "$STALE_DAYS")
+            record "${_fc%%$'\t'*}" "remote.fresh" "${_fc#*$'\t'}" ;;
+    esac
+fi
+
 # ===========================================================================
 # 6. Files and gitignore
 # ===========================================================================
@@ -806,6 +914,7 @@ config.line-endings
 remote.present
 remote.transport
 remote.ref
+remote.fresh
 schema.state
 blocked.recompute
 config.export.auto
@@ -962,6 +1071,19 @@ apply_one() {
             did "pushed refs/dolt/data to origin (first off-machine copy)"
         else
             skipped "refs/dolt/data: \`bd dolt push\` failed — nothing that deletes data will run"
+        fi ;;
+
+    remote.fresh)
+        # Only ever planned when the remote is a strict ancestor (behind 0);
+        # divergence is WARN or STOP and never reaches here. Even so the push is
+        # deliberately plain: Dolt rejects a non-fast-forward push without
+        # --force, so if the remote moved since the audit read it, this fails
+        # instead of overwriting anything. NOT `bd sync`: its pull is exactly
+        # what refuses in the stomp case.
+        if "$SYNC_LOCK" bd dolt push >/dev/null 2>&1; then
+            did "fast-forwarded the Dolt remote with a plain push (local was $FRESH_AHEAD commit(s) ahead${FRESH_STOMP:+; pulls stop tripping over $FRESH_STOMP once the remote holds post-migration history})"
+        else
+            skipped "remote freshness: plain \`bd dolt push\` was rejected or failed — the remote may have moved since the audit; re-run the audit, and never force-push"
         fi ;;
 
     schema.state)
@@ -1181,7 +1303,7 @@ if [ "$APPLY" = 1 ]; then
         # behind it. A plan of nothing but YAML keys pushes nothing, and saying
         # otherwise on every run would train the warning to be ignored.
         case " $PLAN " in
-            *" remote.ref "*|*" schema.state "*|*" config.doctor.suppress."*)
+            *" remote.ref "*|*" remote.fresh "*|*" schema.state "*|*" config.doctor.suppress."*)
                 printf '\nThis writes to the repo and pushes refs/dolt/data. Re-run with --yes to do it.\n' ;;
             *" blocked.recompute "*)
                 printf '\nThis writes to the working tree, and commits and pushes refs/dolt/data only if the recompute corrects any flags. Re-run with --yes to do it.\n' ;;

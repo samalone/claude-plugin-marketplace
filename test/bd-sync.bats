@@ -25,11 +25,21 @@ setup() {
     mkdir "$FIXTURE/bin"
     cat > "$FIXTURE/bin/bd" <<'EOF'
 #!/usr/bin/env bash
+if [ "$1 ${2:-}" = "dolt push" ]; then
+    echo "push $$" >> "$BDS_LOG"
+    exit "${BDS_PUSH_RC:-0}"
+fi
 [ "$1" = sync ] || exit 99
 shift
 echo "start $$ $*" >> "$BDS_LOG"
 sleep "${BDS_SLEEP:-0}"
 echo "end $$" >> "$BDS_LOG"
+# BDS_STOMP: fail the way bd sync's pull does when the remote head still
+# tracks a table local now ignores (verbatim shape of the Succubus error).
+if [ -n "${BDS_STOMP:-}" ]; then
+    printf 'Error: sync failed: pull: dolt pull failed: Error 1105 (HY000): error: local changes would be stomped by merge:\n\tevents\n Please commit your changes before you merge.: exit status 1\n' >&2
+    exit 1
+fi
 exit "${BDS_RC:-0}"
 EOF
     chmod +x "$FIXTURE/bin/bd"
@@ -67,6 +77,30 @@ dead_pid() { sh -c 'exit 0' & local p=$!; wait "$p"; echo "$p"; }
             1) [[ "$output" == *"failed (exit 1)"* ]] ;;
         esac
     done
+}
+
+@test "bd-sync: on a stuck pull, fast-forwards with a plain push and reports synced" {
+    BDS_STOMP=1 sync_in "$REPO"
+    [ "$status" -eq 0 ]
+    [ "$(cut -d' ' -f1 "$BDS_LOG" | tr '\n' ' ')" = "start end push " ]
+    [[ "$output" == *"ignored table(s) events"* ]]
+    [[ "$output" == *"Synced."* ]]
+    [ ! -e "$LOCK" ]
+}
+
+@test "bd-sync: on a stuck pull with a diverged remote, pushes nothing more and says why" {
+    BDS_STOMP=1 BDS_PUSH_RC=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"DIVERGED"* ]]
+    [[ "$output" == *"never force-push"* ]]
+    [ "$(grep -c '^push ' "$BDS_LOG")" -eq 1 ]   # one plain push, no retry
+    [ ! -e "$LOCK" ]
+}
+
+@test "bd-sync: an ordinary exit 1 does not trigger the push fallback" {
+    BDS_RC=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    ! grep -q '^push ' "$BDS_LOG"
 }
 
 @test "bd-sync: concurrent runs never overlap" {

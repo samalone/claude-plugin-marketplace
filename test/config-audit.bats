@@ -308,6 +308,10 @@ EOF
     [ "$(cksum < "$PROJECT/.beads/metadata.json")" = "$before_meta" ]
     [ "$(git -C "$PROJECT" status --short)" = "$before_git" ]
     [[ "$output" == *"Read-only: nothing was changed."* ]]
+    # Embedded mode has no `bd sql`: freshness is reported as uncheckable,
+    # never silently absent and never read as current.
+    [ "$(status_of remote.fresh)" = INFO ]
+    [[ "$(finding remote.fresh)" == *"do NOT prove the remote is current"* ]]
 }
 
 @test "config-audit: --json emits parseable findings with a summary" {
@@ -631,4 +635,76 @@ apply() { run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network --apply $*"
     grep -qx 'BD_MIN=1.3.0' "$CONFIG_AUDIT"
     # and no 1.1/1.2 carve-outs survive
     ! grep -qE '1\.1\.\*|1\.2\.\*' "$CONFIG_AUDIT"
+}
+
+# =============================================================================
+# remote.fresh — a remote frozen behind local (Succubus, 2026-12-19)
+# =============================================================================
+
+@test "config-audit: fresh_classify offers a push only when the remote is an ancestor" {
+    eval "$(sed -n '/^fresh_classify() {/,/^}/p' "$CONFIG_AUDIT")"
+    st() { fresh_classify "$@" "" 2 | cut -f1; }
+
+    [ "$(st 0 0 2026-12-19 0 '')"        = OK ]
+    # the Succubus shape: ancestor remote, ignored table tracked at its head —
+    # FAIL however recent, because bd sync can never push past it
+    [ "$(st 106 0 2026-07-21 0 events)"  = FAIL ]
+    [ "$(st 3 0 2026-12-19 5 '')"        = FAIL ]   # stale, no stomp
+    [ "$(st 3 0 2026-12-19 1 '')"        = INFO ]   # normal between syncs
+    # divergence is never FAIL, so --apply can never be asked to resolve it
+    [ "$(st 3 1 2026-12-19 9 events)"    = STOP ]
+    [ "$(st 3 1 2026-12-19 9 '')"        = WARN ]
+    [ "$(st 0 2 2026-12-19 0 '')"        = WARN ]
+
+    [[ "$(fresh_classify 106 0 2026-07-21 0 events '' 2)" == *"stomped by merge"* ]]
+}
+
+# The query is checked against real Dolt rather than a server-mode bd fixture,
+# which would add minutes to the suite: the dolt CLI runs the same SQL engine
+# bd sql reaches. The fixture reproduces the migration: the remote head tracks
+# `events`, local main has dropped it and lists it in dolt_ignore, and its rows
+# live on in the working set — the state in which `dolt pull` refuses.
+@test "config-audit: fresh_sql sees the stuck-pull state in a real Dolt repo" {
+    command -v dolt >/dev/null 2>&1 || skip "required tool not found: dolt"
+    eval "$(sed -n '/^fresh_sql() {/,/^}/p' "$CONFIG_AUDIT")"
+    local d; d="$(mktemp -d "$BD_TESTS_BASE/bdt-dolt.XXXXXX")"
+    PROJECT="$d"                                  # so bdt_teardown removes it
+    export DOLT_ROOT_PATH="$d/home"; mkdir -p "$DOLT_ROOT_PATH" "$d/remote" "$d/local"
+    dolt config --global --add user.name t >/dev/null
+    dolt config --global --add user.email t@example.invalid >/dev/null
+    cd "$d/local"
+    q() { dolt sql -r csv -q "$1"; }
+    c() { dolt add -A && dolt commit -m "$1" >/dev/null; }
+    dolt init >/dev/null 2>&1
+    q "create table issues(id int primary key); create table events(id int primary key); insert into events values (1)"
+    c "events tracked"
+    dolt remote add origin "file://$d/remote"
+    dolt push -u origin main >/dev/null 2>&1
+    q "drop table events"; c "migration: untrack events"
+    q "insert into dolt_ignore values ('events', true); create table events(id int primary key); insert into events values (1),(2)"
+    c "ignore events"
+    q "insert into issues values (7)"; c work
+
+    run dolt pull origin main                     # the failure being detected
+    [[ "$output" == *"would be stomped by merge"* ]]
+
+    row() { q "$(fresh_sql remotes/origin/main main)" | sed -n 2p | tr -d '"'; }
+    run row
+    [[ "$output" == "3,0,"*",0,events" ]]
+
+    # a plain push fast-forwards an ancestor remote, after which it is current
+    dolt push origin main >/dev/null 2>&1
+    run row
+    [[ "$output" == "0,0,"*",0," ]]
+
+    # a remote with commits of its own reads as behind > 0 (never pushable)
+    dolt clone "file://$d/remote" "$d/other" >/dev/null 2>&1
+    ( cd "$d/other" && dolt sql -q "insert into issues values (99)" && dolt add -A \
+        && dolt commit -m other >/dev/null && dolt push origin main >/dev/null 2>&1 )
+    q "insert into issues values (8)"; c more
+    dolt fetch origin >/dev/null 2>&1
+    run row
+    [[ "$output" == "1,1,"* ]]
+    run dolt push origin main                     # and a plain push is refused
+    [ "$status" -ne 0 ]
 }
