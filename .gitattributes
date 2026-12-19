@@ -21,3 +21,7 @@
 # PowerShell scripts. Windows PowerShell 5.1 reads LF fine; keep them ASCII,
 # since it reads UTF-8 without a BOM as the ANSI code page.
 *.ps1 text eol=lf
+
+# Python helper scripts (plugin-advisor). A CRLF shebang line makes the kernel
+# look for an interpreter named "python3\r".
+*.py text eol=lf
