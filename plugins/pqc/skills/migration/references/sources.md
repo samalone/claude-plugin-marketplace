@@ -307,6 +307,52 @@ the top, with the date read.
   burndown's (2027-01-14) differ; when the RSA-4096 intermediates go live;
   or anything about pausing or resuming ECDSA issuance.
 
+## Google Trust Services: new default chains for ECDSA and RSA (2026-12-16, updated 12-18)
+
+- **Read:** 2026-12-21, after Duet reported it.
+  - https://developers.google.com/public-key-infrastructure/updates/december2026-default-chains
+    ("December 2026 - New Default Certificate Chains for ECDSA and RSA")
+  - https://developers.google.com/public-key-infrastructure/faq/ca-hierarchy
+    (no date shown)
+- **Says:**
+  - **ECDSA, 2026-12-18 update:** "The new NIST P-384 ECDSA issuing
+    intermediates are now the default for ECDSA chains in production." For
+    Google Public CA, WE6 (P-384, under GTS Root R4) replaces WE1. The
+    original 12-16 text expected them "active across production by
+    December 21, 2026".
+  - **RSA:** "For Google Public CA, RSA remains the overall default
+    issuer"; an ECC chain from WE6 is requested by adding
+    `chain_attributes=ecc` to the ACME directory URL. "The new 4096-bit RSA
+    issuing intermediates are not yet the default and will become the
+    default in January 2027." WR6 (under GTS Root R1) replaces WR1; until
+    then it is requested with `issuer_tag=wr6`.
+  - **Chains:** default "Leaf certificate ← WE6 ← GTS Root R4 (← GlobalSign
+    Root CA)", alternate without the cross-sign; RSA the same shape through
+    WR6 and GTS Root R1. The FAQ names the cross-signing root as GlobalSign
+    Root CA (R1), RSA-2048. GTS "is no longer distributing chains up to
+    `GlobalSign ECC Root CA - R4`".
+  - **Scope:** the FAQ: "Only `WR6` (RSA 4096) and `WE6` (ECC P-384) are
+    available through Google Public CA". Google's own services move to WE7
+    to WE9 and WR7 to WR9. WE10 is under GTS Root R3.
+  - **Actions:** renew P-256-issued certificates first; don't hardcode WE1
+    or WR1 as the issuer, or expect a GlobalSign ECC Root CA - R4 chain;
+    "never pin leaf or intermediate certificates"; check that servers,
+    middleboxes and clients accept `ecdsa-with-SHA384` and
+    `sha384WithRSAEncryption`; stagger renewals, honour `Retry-After`, and
+    use ARI (RFC 9773). The 60-day lifetime "applies only to" WE1 to WE5.
+  - **P-256 revocation:** GTS "plans to stop issuing from its NIST P-256
+    intermediates and revoke them in the near future", with no date. The
+    linked revocation notice (dated 2026-12-04, read again 2026-12-21) is
+    unchanged and still gives none. The dates in this skill (2027-01-11
+    stop, 2027-03-15 revocation) come from Mozilla bug 2104141, above.
+- **Doesn't say:** what an ECDSA leaf key gets from the plain directory
+  without `chain_attributes=ecc`; which day in January WR6 becomes the
+  default; or whether the ECDSA pause the 2026-12-03 notice allowed for
+  ever happened.
+- **On the wire, 2026-12-21:** givebutter.com still serves its WE1
+  certificate (P-256 leaf, issued 2026-12-07); www.google.com and pki.goog
+  serve WR2 certificates issued 2026-11-30. No WE6 chain seen yet.
+
 ## Microsoft: Trusted Root Program announcement and Edge blog (2026-12-04)
 
 - **Read:** 2026-12-09.

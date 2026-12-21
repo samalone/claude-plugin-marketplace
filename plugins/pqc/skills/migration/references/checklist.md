@@ -106,7 +106,13 @@ holds.
         intermediates **WE6 to WE9** (under GTS Root R4) replace WE1 to WE4,
         and **WE10** (under R3) replaces WE5. Their certificates were due on
         2026-12-15, to become "the default issuers on or around 2026-12-18",
-        with "production deployment ... in late December 2026". Issuance
+        with "production deployment ... in late December 2026". **WE6 is
+        now the default:** GTS's 2026-12-18 update says the P-384
+        intermediates "are now the default for ECDSA chains in production",
+        with WE6 replacing WE1 for Google Public CA. *(via Duet,
+        2026-12-21)* Google Public CA's ACME offers only **WE6** (ECDSA) and
+        **WR6** (RSA); WE7 to WE9 and WR7 to WR9 serve Google's own sites,
+        and WE10 sits under GTS Root R3. Issuance
         from WE1 to WE5 stops "no later than 2027-01-11" (the same comment's
         burndown table says 2027-01-14; plan for the earlier date).
         Revocation is planned for **2027-03-15**, and GTS counts no
@@ -121,9 +127,16 @@ holds.
         2027-03-15 as the day anything left stops working.
       - **The GlobalSign cross-signs go.** WE1 to WE4 are also cross-signed
         under GlobalSign ECC Root CA - R4, a P-256 root; GTS won't replace
-        those cross-signs and will discontinue that root. A chain that
+        those cross-signs and will discontinue that root, and since
+        2026-12-18 it no longer distributes chains up to it. A chain that
         reaches GTS through GlobalSign R4 rather than GTS Root R4 must stop
-        doing so.
+        doing so, and an ACME client must not expect one. The new default
+        chain is leaf ← WE6 ← GTS Root R4 ← GlobalSign Root CA (R1, an
+        RSA-2048 cross-sign), with leaf ← WE6 ← GTS Root R4 as the alternate.
+        Both are fine under Chrome's rule.
+      - **SHA-384 signatures:** WE6 and WR6 sign with `ecdsa-with-SHA384`
+        and `sha384WithRSAEncryption`. GTS asks subscribers to confirm their
+        servers, load balancers, middleboxes and clients accept both.
       - **Their ECDSA certificates are capped at 60 days, not 90,** due
         "before December 12, 2026". An ACME order that asks for more than
         60 days is rejected, so remove any explicit 90-day request (in
@@ -133,14 +146,22 @@ holds.
         from the certificate's real validity, with ARI or at about day 40.
         Not seen on the wire yet: on 2026-12-12 givebutter.com's WE1
         certificate, issued 2026-12-07, still ran 90 days.
-      - **Two ways off.** An ECDSA leaf key moves to a P-384 intermediate
-        once WE6 to WE10 are the default [model: GTS picks the intermediate
-        by leaf key type]. D-10 still prefers an **RSA-3072 leaf key** at
-        renewal: GTS's RSA lifetimes are unchanged and it issues for 3072-
-        and 4096-bit leaf keys. Its RSA intermediates WR1 to WR4 are
-        2048-bit, which Chrome's rule doesn't touch; GTS will replace "most"
-        of them with RSA-4096 ones (WR6 to WR9, under GTS Root R1), no date
-        given. Don't pin intermediates either way.
+      - **Two ways off.** For Google Public CA, "RSA remains the overall
+        default issuer"; an ECDSA (WE6) chain is requested by adding
+        `?chain_attributes=ecc` to the ACME directory URL
+        (`https://dv.acme-v02.api.pki.goog/directory?chain_attributes=ecc`).
+        GTS doesn't say what an ECDSA leaf key gets from the plain
+        directory, so don't assume the key type picks the intermediate: an
+        ECDSA setup that wants an ECDSA chain sets the parameter, and checks
+        the served chain either way. D-10 still prefers an **RSA-3072 leaf
+        key** at renewal: GTS's RSA lifetimes are unchanged and it issues
+        for 3072- and 4096-bit leaf keys. Its RSA intermediates WR1 to WR4
+        are 2048-bit, which Chrome's rule doesn't touch; GTS replaces "most"
+        of them with RSA-4096 ones (WR6 to WR9, under GTS Root R1). **WR6
+        becomes Google Public CA's RSA default in January 2027** (no day
+        given); request it sooner with `?issuer_tag=wr6`, as GTS encourages
+        WR1 subscribers to. Don't pin intermediates either way, and don't
+        hardcode WE1 or WR1 as the expected issuer in an ACME client.
       - **An ECDSA pause:** the 2026-12-03 notice said GTS "may temporarily
         stop ECDSA issuance" until P-384+ intermediates exist. The
         transition plan mentions no pause and gives no date for one, nor
