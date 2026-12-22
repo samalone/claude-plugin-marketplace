@@ -6,6 +6,40 @@ the top, with the date read.
 
 ---
 
+## BSI: *Update: Auswirkungen fortschrittlicher KI-Modelle auf Kryptografie* (2026-12-15, updated 2026-12-18)
+
+- **Read:** 2026-12-22, after Duet reported it (German version).
+  https://www.bsi.bund.de/DE/Service-Navi/Presse/Alle-Meldungen-News/Meldungen/2026/KI-Modelle_Kryptografie_261215.html
+- **Says** (translations ours):
+  - **Family:** "Insbesondere die Elliptische-Kurven-Kryptographie (ECC)
+    steht aktuell im Fokus der KI-gestützten Kryptoanalyse." The first
+    official source to name a family. No specific curve is named.
+  - **Risk:** "Bei einer Bestätigung der Ergebnisse und weiteren
+    Optimierungen könnte das Sicherheitsniveau von 256-Bit-Kurven und
+    384-Bit-Kurven unter das in der TR-02102-1 angestrebte Sicherheitsniveau
+    von 120 Bit sinken." (If the results are confirmed and further optimized,
+    256- and 384-bit curves could fall below TR-02102-1's 120-bit target.)
+  - **Status:** "noch nicht wissenschaftlich validiert und die Analyse dauert
+    an"; "Eine akute Gefährdung ergibt sich ... nicht"; the attacks are in
+    their current form "auch für sehr ressourcenstarke Angreifer
+    voraussichtlich nicht praktisch durchführbar".
+  - **Advice:** "eine zügige Umstellung auf quantensichere Kryptographie".
+    Where that isn't possible soon, use the largest practical key length in
+    TR-02102-1, and replace 256-bit curves "vorsorglich durch Kurven mit
+    einer Schlüssellänge von mindestens 384 Bit zeitnah", prioritized by
+    risk. This is "ausdrücklich nur eine zwischenzeitliche Empfehlung".
+  - **RSA:** only as breakable, like ECC, by powerful quantum computers.
+  - **Others:** Microsoft withdraws Windows trust in public P-256 roots on
+    2027-02-23 (already in this skill, from Microsoft's own notice), and GTS
+    revokes its P-256 intermediates "innerhalb von 90 Tagen nach der
+    Ankündigung vom 3. Dezember 2026", consistent with 2027-03-15.
+- **Doesn't say:** which curves or papers (no source is cited for the AI
+  results; Anthropic, OpenAI and the US agencies aren't named); attack costs;
+  anything about finite-field DH, Ed25519 specifically, brainpool or P-521;
+  which PQC algorithms or whether hybrids are required (it points to
+  TR-02102, not read here).
+- **Status:** official but explicitly unvalidated. Basis of D-11.
+
 ## New York Times (2026-12-07) via Scientific American (Peter Hall, 2026-12-09): elliptic curves, per anonymous sources
 
 - **Read:** 2026-12-10. The NYT piece

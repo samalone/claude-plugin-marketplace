@@ -460,6 +460,10 @@ where the cluster's operator configures an ML-DSA signing key.
       variant would need regenerating. GitHub doesn't accept ML-DSA keys yet,
       for authentication or signing. *(maintenance, 2026-12-06)*
 15. **Revisit once the affected algorithms are disclosed:** *(ess-kubernetes)*
+    The BSI named elliptic curves on 2026-12-18, unvalidated (D-11): new
+    work already avoids 256-bit curves, and existing EC keys here move to
+    PQC as soon as it exists for them; the classical swaps below wait for
+    validation.
     - certificate key type;
     - the edge's classical fallback group (X25519 vs P-256);
     - SSH host and user keys;

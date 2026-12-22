@@ -6,7 +6,54 @@ D-n**; don't delete it.
 
 ---
 
+## D-11 · 2026-12-22 · No 256-bit curves in new work; existing EC keys go to PQC first (amends D-4, D-9, D-10)
+
+On 2026-12-18 Germany's **BSI** became the first official source to name the
+family: elliptic-curve cryptography "steht aktuell im Fokus der KI-gestützten
+Kryptoanalyse" (is currently the focus of AI-assisted cryptanalysis). If the
+results are confirmed, **256-bit and 384-bit curves** could fall below its
+120-bit target. The results aren't validated, the BSI sees no acute threat,
+and it thinks the attacks impractical even for very well-resourced attackers
+(sources.md). Its interim advice: move to PQC promptly, and where that isn't
+possible soon, replace 256-bit curves with curves of **at least 384 bits**.
+It says nothing about RSA beyond quantum computers.
+
+- **New work** that needs a classical signature, certificate or key pair as
+  a stopgap: **RSA-3072 or larger** first (D-10). Where RSA is unavailable or
+  awkward, **P-384 or larger** (ES384, `ecdsa-sha2-nistp384`). **Ed25519 is
+  out** of new work, as P-256 already is (D-9): both are 256-bit curves.
+  Platform-forced ES256 (D-9) is unchanged.
+- **Key exchange is unchanged** (D-10): the hybrid `X25519MLKEM768` is the
+  fix, X25519 inside it is fine because ML-KEM carries it, and the classical
+  fallback beside it stays as D-5 sets it.
+- **Existing 256-bit curve keys** (Ed25519, P-256, X25519-only key
+  agreement such as age recipients) **move to PQC as soon as a replacement
+  exists for that use**, ahead of other classical keys: for example SSH
+  user and host keys to `ssh-mldsa44-ed25519` on OpenSSH 10.6+ (macOS 27.3),
+  wherever the servers and clients involved accept it. Where no PQC
+  replacement exists yet, they **stay put**: no classical-to-classical swap
+  on the strength of unvalidated results (D-4), except where D-9 or D-10
+  already moves them (P-256 CA keys, ECDSA ACME leaf keys at renewal).
+- **P-384 is a stopgap, not a fix:** the BSI puts 384-bit curves at risk
+  too, so it's second to RSA-3072+ and never a reason to move an existing key.
+
+**Why:** an official source now says what the anonymous reports did, so
+D-10's lean becomes a rule for new work, where it costs almost nothing. The
+BSI's own stopgap (256→384-bit) stays out for existing keys: the BSI calls
+the results unvalidated and not acute, and P-384 is itself in its risk
+statement, so swapping buys little margin for real work. Moving straight to
+PQC where it exists does both jobs at once.
+
+**Revisit when:** the results are validated or refuted, Anthropic, OpenAI or
+the US agencies name the family, RSA is reported affected, or a browser or
+OS extends its distrust to 256-bit leaf keys or Ed25519.
+
+---
+
 ## D-10 · 2026-12-10 · New classical signing stopgaps lean to RSA-3072+ (amends D-4, D-9)
+
+*Amended by D-11: the BSI has since named elliptic curves officially, so
+Ed25519 is out of new work and P-384 is the only EC fallback.*
 
 The New York Times reported on 2026-12-07, from anonymous sources, that
 elliptic-curve cryptography is the family the AI findings weakened
@@ -49,6 +96,9 @@ reported affected, or NIST publishes revised dates.
 ---
 
 ## D-9 · 2026-12-07 · No P-256 in new work (amends D-4)
+
+*Amended by D-11: Ed25519 is out of new work too; the alternatives below are
+RSA-3072+ or P-384.*
 
 D-4 stands, but its stopgap list loses ES256 and P-256:
 
@@ -151,7 +201,8 @@ old clients we can't upgrade. The logging step comes from ess-kubernetes.
 ## D-4 · 2026-12-06 · Classical stopgap: the platform default, built for agility
 
 *Amended by D-9: no P-256 in new work. Amended by D-10: new classical
-signing stopgaps prefer RSA-3072+.*
+signing stopgaps prefer RSA-3072+. Amended by D-11: no Ed25519 in new work,
+and existing 256-bit curve keys move to PQC as soon as it exists for them.*
 
 When new code has to use classical public-key crypto because no PQC option
 exists yet (JWT libraries without ML-DSA, passkeys, public TLS certificates):
@@ -241,8 +292,10 @@ For my own projects (none are National Security Systems):
   request another monitor. When it lands, revisit D-6.
 - **When the weak family is named:** revisit D-1, D-4 and D-7, and re-triage
   audits by their RSA/EC tags.
-  Partial signal so far: browsers single out P-256 (D-9); nothing official
-  on other curves or RSA.
+  Partial signal so far: browsers single out P-256 (D-9), and on
+  2026-12-18 the BSI named elliptic curves, 256- and 384-bit alike, as the
+  focus, unvalidated (D-11). Anthropic, OpenAI and the US agencies still name
+  nothing, and no official source mentions RSA.
 - **EO 14412 follow-ups:** the FAR rules for contractors (proposed rule due
   2026-12-19 and 2027-03-19) and CISA's CBOM minimum elements (due
   2027-03-19). They matter if a project sells to the government or is asked
