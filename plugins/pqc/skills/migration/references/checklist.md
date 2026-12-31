@@ -339,6 +339,14 @@ holds.
     - Reported but **unverified**: Tailscale's coordination connection,
       Tailnet Lock and `tailscale cert` stay classical. The changelog says
       nothing either way. *(maintenance, 2026-12-08)*
+    - **A VPN is a PQC fix for a classical-only client only if the tunnel's
+      own key exchange is post-quantum.** Otherwise it adds a second classical
+      layer, and recorded traffic is still exposed. It also protects only the
+      path between the tunnel's endpoints. Azure's managed VPN Gateway doesn't
+      qualify (platforms.md). For something like Azure SQL, that leaves a
+      self-run PQC endpoint in the VNet (Tailscale 1.106.3+, or IKEv2 with
+      ML-KEM) in front of a private endpoint: an **untested** design
+      [inference]. *(antigen-plus, 2026-12-31)*
 66. **Database connections without TLS at all.** Check, don't assume: the ESS
     production MariaDB reported `have_ssl=DISABLED`, so its in-cluster traffic
     is plaintext. That's a separate finding from PQ key exchange, and comes
@@ -526,7 +534,10 @@ where the cluster's operator configures an ML-DSA signing key.
       exposure: remove the key.
     - **DH groups 22, 23, 24** (RFC 5114): IPsec and IKE proposals, written
       `modp1024s160`, `modp2048s224`, `modp2048s256` in strongSwan, and
-      `DHGroup24` or `PFS24` in Azure VPN. Use a hybrid ML-KEM proposal if both
+      `DHGroup24` or `PFS24` in Azure VPN. **Azure VPN Gateway's default
+      point-to-site IKEv2 policies include `GROUP_24`**, so a gateway nobody
+      configured can still offer it [verified 2026-12-31, Microsoft Learn;
+      antigen-plus]. Use a hybrid ML-KEM proposal if both
       ends have one; else group 20 (P-384), or a safe-prime group (15 or 16).
     - **Custom TLS DH parameters** (`ssl_dhparam`): NIST disallows FIPS 186-type
       parameters at any size, which is what `openssl dhparam -dsaparam` makes.
@@ -674,9 +685,19 @@ Server/Azure SQL, an IIS API and an MSI installer, audited on Windows 11)*
       `Microsoft.Data.SqlClient` 4+ defaults to mandatory.
     - EF6 up to 6.4 is tied to `System.Data.SqlClient`; EF 6.5 adds a
       `Microsoft.Data.SqlClient` provider.
-    - TDS 7.x wraps TLS inside PRELOGIN and reportedly can't use TLS 1.3
-      (unverified). Only TDS 8 (`Encrypt=Strict`, direct TLS) can carry a
-      hybrid group.
+    - **TDS 7.x tops out at TLS 1.2**, so only TDS 8 (`Encrypt=Strict`, direct
+      TLS) can ever carry a hybrid group. **`System.Data.SqlClient` supports
+      neither TDS 8 nor TLS 1.3**, on .NET Framework or as the NuGet package,
+      so an app on it stays classical until it moves to
+      `Microsoft.Data.SqlClient` 5.1+ (which runs on .NET Framework 4.6.2+).
+      The OS matters too: on Windows 10 and Server 2016/2019, `Strict` still
+      gets only TLS 1.2. [verified 2026-12-31, Microsoft Learn:
+      [TDS 8](https://learn.microsoft.com/en-us/sql/relational-databases/security/networking/tds-8),
+      [driver matrix](https://learn.microsoft.com/en-us/sql/connect/driver-feature-matrix)]
+      Microsoft reportedly says these features aren't coming to
+      `System.Data.SqlClient` (its
+      [migration post](https://techcommunity.microsoft.com/blog/sqlserver/upgrade-to-microsoft-data-sqlclient-without-stopping-feature-work/4582069),
+      not re-read here: HTTP 403). *(antigen-plus)*
     - Check code that "normalizes" connection strings by server type: one app
       forced `Encrypt` only for `*.database.windows.net`, leaving on-premises
       traffic in the clear after login.
