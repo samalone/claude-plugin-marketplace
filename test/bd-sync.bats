@@ -44,6 +44,10 @@ if [ -n "${BDS_REMOTE_GATE:-}" ]; then
     printf 'refusing to auto-apply 8 pending schema migrations to a remote-backed database (v66 -> v74): migrating clones independently forks the schema (#4259)\n        bd migrate --force\n        (or BD_ALLOW_REMOTE_MIGRATE=1 bd migrate in scripted/CI use)\n' >&2
     exit 1
 fi
+if [ -n "${BDS_TEXT_CONSENT:-}" ]; then
+    printf 'Error: failed to open database: embeddeddolt: init schema: schema version mismatch: database is at v66, binary expects v75; bd does not migrate a database without explicit consent — run `bd migrate schema` in that workspace to migrate, or set BD_IGNORE_SCHEMA_SKEW=1 to open it anyway\n' >&2
+    exit 1
+fi
 if [ -n "${BDS_OLD_FORMAT:-}" ]; then
     printf 'Error: failed to open database: embeddeddolt: init schema: schema skew check: probing schema_migrations existence: Error 1105: table has unknown fields\n' >&2
     exit 1
@@ -126,6 +130,14 @@ dead_pid() { sh -c 'exit 0' & local p=$!; wait "$p"; echo "$p"; }
     [ "$status" -eq 1 ]
     [[ "$output" == *"ONE-WAY schema migration"* ]]
     [[ "$output" == *"BD_ALLOW_REMOTE_MIGRATE, whatever"* ]]
+    ! grep -q '^push ' "$BDS_LOG"
+}
+
+@test "bd-sync: the text-only migration refusal is named, and its skew override forbidden" {
+    BDS_TEXT_CONSENT=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ONE-WAY schema migration"* ]]
+    [[ "$output" == *"or set BD_IGNORE_SCHEMA_SKEW, "* ]]
     ! grep -q '^push ' "$BDS_LOG"
 }
 

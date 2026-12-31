@@ -747,7 +747,7 @@ JSON
     {
         echo '#!/usr/bin/env bash'
         echo "if [ \"\$1\" = list ] && [ \"\${2:-}\" = --json ]; then cat '$bin/refusal.txt' >&2; exit 1; fi"
-        echo "if [ \"\$1\" = migrate ] && [ -z \"\${2:-}\" ]; then echo ran >> '$bin/log'; fi"
+        echo "if [ \"\$1\" = migrate ]; then case \"\${2:-}\" in --inspect|--dry-run) ;; *) echo ran >> '$bin/log' ;; esac; fi"
         echo "exec '$real' \"\$@\""
     } > "$bin/bd"
     chmod +x "$bin/bd"
@@ -768,14 +768,15 @@ JSON
 
 # stub_bd <refused-subcommand> <refusal-file> — put a `bd` first on PATH (in
 # $PROJECT.bin) that prints the refusal for one subcommand, lets `list` read
-# normally unless it is the one refused, and logs any `bd migrate` that writes.
+# normally unless it is the one refused, and logs any `bd migrate` that could write
+# (`bd migrate schema` included).
 stub_bd() {
     local real bin; real=$(command -v bd); bin="$PROJECT.bin"
     {
         echo '#!/usr/bin/env bash'
         echo "if [ \"\$1\" = '$1' ]; then cat '$2' >&2; exit 1; fi"
         echo "if [ \"\$1\" = list ]; then echo '[]'; exit 0; fi"
-        echo "if [ \"\$1\" = migrate ] && [ -z \"\${2:-}\" ]; then echo ran >> '$bin/log'; fi"
+        echo "if [ \"\$1\" = migrate ]; then case \"\${2:-}\" in --inspect|--dry-run) ;; *) echo ran >> '$bin/log' ;; esac; fi"
         echo "exec '$real' \"\$@\""
     } > "$bin/bd"
     chmod +x "$bin/bd"
@@ -833,4 +834,60 @@ JSON
     [ "$(status_of schema.skew)" = STOP ]
     [ -z "$(finding remote.present)" ]
     rm -rf "$PROJECT.bin"
+}
+
+# A successful `bd list --json` is issue data, not a refusal.
+@test "config-audit: issue text that quotes a refusal is not mistaken for one" {
+    make_project
+    ( cd "$PROJECT" && bd create "Error 1105: table has unknown fields" -l schema_skew >/dev/null 2>&1 )
+    ( cd "$PROJECT" && bd list --json ) | grep -q 'table has unknown fields'
+    run bash -c "cd '$PROJECT' && '$CONFIG_AUDIT' --no-network"
+    [ -z "$(finding schema.skew)" ]
+    [ -z "$(finding schema.consent)" ]
+    [ "$(status_of schema.state)" = OK ]
+}
+
+@test "config-audit: a server-mode probe that fails for another reason is a WARN, not silence" {
+    make_project
+    jq '.dolt_mode="server"' "$PROJECT/.beads/metadata.json" > "$PROJECT/.beads/m.tmp"
+    mv "$PROJECT/.beads/m.tmp" "$PROJECT/.beads/metadata.json"
+    mkdir -p "$PROJECT.bin"
+    echo 'Error: no Dolt server port resolved' > "$PROJECT.bin/down.txt"
+    stub_bd sql "$PROJECT.bin/down.txt"
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$(status_of schema.consent)" = WARN ]
+    [ "$(status_of schema.state)" != FAIL ]
+}
+
+# With a Dolt remote, an embedded `bd list --json` refuses in plain text only
+# (1.4.2 and 1.5.1 on a 1.3.4 store, verbatim).
+@test "config-audit: the text-only refusal of a remote-backed embedded store is a consent STOP" {
+    make_project
+    mkdir -p "$PROJECT.bin"
+    echo 'Error: failed to open database: embeddeddolt: init schema: schema version mismatch: database is at v66, binary expects v75; bd does not migrate a database without explicit consent — run `bd migrate schema` in that workspace to migrate, keep using a bd release that matches schema v66, or set BD_IGNORE_SCHEMA_SKEW=1 to open it anyway (queries that need what the pending migrations add still fail)' > "$PROJECT.bin/text.txt"
+    stub_bd list "$PROJECT.bin/text.txt"
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$status" -eq 2 ]
+    [ "$(status_of schema.consent)" = STOP ]
+    [[ "$(finding schema.consent)" == *"v66 -> v75"* ]]
+    [ -z "$(finding schema.state)" ]
+}
+
+# 1.5.1 on an embedded 1.4.2 store whose remote was never pushed to: `bd list`
+# succeeds with a stderr warning, and only `bd sql` is refused.
+@test "config-audit: an embedded store whose reads get through is still a consent STOP" {
+    make_project
+    mkdir -p "$PROJECT.bin"
+    cat > "$PROJECT.bin/remote.txt" <<'JSON'
+{
+  "error": "refusing to auto-apply 1 pending schema migration to a remote-backed database (v74 -> v75)",
+  "remote_migrate_gate": { "current_version": 74, "latest_version": 75, "pending": 1 }
+}
+JSON
+    stub_bd sql "$PROJECT.bin/remote.txt"
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$status" -eq 2 ]
+    [ "$(status_of schema.consent)" = STOP ]
+    [[ "$(finding schema.consent)" == *"v74 -> v75"* ]]
+    [ -z "$(finding schema.state)" ]
 }

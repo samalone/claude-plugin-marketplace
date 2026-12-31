@@ -325,12 +325,15 @@ re-verify a surprising finding against `bd <command> --help`, then bump
   reports `Registered Migrations: 0` plus a version mismatch: the same shape as
   a harmless stamp. It looks the same again right *after* the migration,
   because the recorded version stays old until a bare `bd migrate` (beads
-  #7283). The reliable signal is the refusal's JSON, a `migrate_consent` or
-  `remote_migrate_gate` object. **Embedded mode refuses reads, so `bd list
-  --json` shows it; server mode allows reads and refuses `bd sql`, so a clean
-  `bd list` there proves nothing.** The audit probes the right one, reports the
-  single STOP `schema.consent` and skips everything else, since every other
-  check would misread the refusal. The reverse, an older bd on a store a newer
+  #7283). The reliable signal is the refusal itself: a JSON `migrate_consent` or
+  `remote_migrate_gate` object, or, from `bd list` on a store with a remote,
+  only the text "does not migrate a database without explicit consent" (no
+  JSON even with `--json`). **A clean `bd list` proves nothing**: server mode
+  allows reads, and so can embedded mode when the remote has never been pushed
+  to. `bd sql --json "select 1 as one"` is refused in every case (on a healthy
+  embedded store it says only "not yet supported in embedded mode"). The audit
+  runs both, reports the single STOP `schema.consent` and skips everything else,
+  since every other check would misread the refusal. The reverse, an older bd on a store a newer
   one migrated, is the STOP `schema.skew`; never take its
   `BD_IGNORE_SCHEMA_SKEW` hint. Neither bare `bd migrate` nor `--inspect` or
   `--dry-run` consents, so the audit cannot migrate by accident. The upgrade,

@@ -12,11 +12,12 @@
 #   config-audit.sh --check-version verify the installed bd only; no project needed
 #
 # WITHOUT --apply THIS SCRIPT WRITES NOTHING. It does not run `bd config set`,
-# does not touch .beads/, does not stage or commit, and does not start or stop a
-# server. The one exception: unless --no-network, a server-mode audit runs
-# dolt_fetch, which moves only the remote-tracking ref (as every `bd sync`
-# does) so the remote.fresh check compares against the remote as it is now. That is deliberate: the audit is meant to be safe to run across every
-# project in one sweep before anything acts.
+# does not touch .beads/, and does not stage or commit. Two exceptions, both in
+# server mode: the bd commands it runs auto-start a stopped server unless
+# dolt.auto-start is off, and unless --no-network it runs dolt_fetch, which
+# moves only the remote-tracking ref (as every `bd sync` does) so remote.fresh
+# compares against the remote as it is now. The audit is meant to be safe to run
+# across every project in one sweep before anything acts.
 #
 # `--apply` repairs only FAIL findings, only those named in REPAIR_ORDER, and
 # only when no STOP finding is present. WARN is a judgement call and is never
@@ -357,28 +358,44 @@ fi
 # harmless-stamp shape schema.state would FAIL, because bd registers these
 # migrations nowhere `--inspect` shows them.
 #
-# The refusal's own JSON is the reliable signal, in one of two shapes:
-# `migrate_consent`, or `remote_migrate_gate` when the store has a remote whose
-# schema state bd can't read. WHICH command is refused depends on the mode.
-# Embedded refuses reads, so `bd list --json` shows it. Server mode lets reads
-# through (list, context and even `bd create --dry-run` succeed) but refuses
-# `bd sql`, a bare SELECT included, so that is the probe there; on a store with
-# nothing pending it returns a row and writes nothing (all measured with 1.4.2
-# on a 1.3.4 store and 1.5.1 on a 1.4.2 one).
+# The refusal itself is the reliable signal, in one of three shapes: a JSON
+# `migrate_consent`; a JSON `remote_migrate_gate` when the store has a remote
+# whose schema state bd can't read; or, from `bd list` on a store with a remote,
+# only the text "database is at v66, binary expects v74; bd does not migrate a
+# database without explicit consent", with no JSON even under --json.
+#
+# A clean `bd list` proves nothing: server mode lets reads through, and so does
+# 1.5 on an embedded 1.4 store whose remote has never been pushed to (it only
+# warns on stderr). `bd sql` is refused in every such case, a bare SELECT
+# included, so it is the second probe. With nothing pending it returns a row in
+# server mode and "not yet supported in embedded mode" in embedded, and writes
+# nothing in either (measured with 1.3.4, 1.4.2 and 1.5.1 on one another's
+# stores).
 # Neither bare `bd migrate` nor `--inspect`/`--dry-run` consents, so nothing
 # here can migrate; the audit stops and leaves the decision to the operator.
-_gate=$(bd list --json 2>&1) || true
-if [ "$MODE" = server ]; then
-    case "$_gate" in
-        *'"schema_skew"'*) ;;
-        *) _gate=$(bd sql --json "select 1 as one" 2>&1) || true ;;
-    esac
-fi
+#
+# Only a FAILED probe is matched (every refusal exits 1). A successful `bd list`
+# prints issue data, and an issue titled "table has unknown fields" or labelled
+# `schema_skew` would otherwise read as a refusal.
+_gate=""
+_probe=$(bd list --json 2>&1) || _gate=$_probe
+case "$MODE:$_gate" in
+    server:*'"schema_skew"'*|embedded:?*) ;;      # the list refusal says it all
+    *)  _gate=""
+        _probe=$(bd sql --json "select 1 as one" 2>&1) || _gate=${_probe:-failed}
+        case "$_gate" in *'not yet supported in embedded mode'*) _gate="" ;; esac ;;
+esac
+GATE_UNKNOWN=0
 case "$_gate" in
-    *'"migrate_consent"'*|*'"remote_migrate_gate"'*)
+    *'"migrate_consent"'*|*'"remote_migrate_gate"'*|*'does not migrate a database without explicit consent'*)
         _gj=$(sed -n '/^{/,$p' <<<"$_gate")
         _gcur=$(jq -r '(.migrate_consent // .remote_migrate_gate).current_version // "?"' <<<"$_gj" 2>/dev/null) || _gcur="?"
         _greq=$(jq -r '.migrate_consent.required_version // .remote_migrate_gate.latest_version // "?"' <<<"$_gj" 2>/dev/null) || _greq="?"
+        if [ -z "$_gj" ]; then      # the text-only shape
+            _gcur=$(sed -n 's/.*database is at v\([0-9]*\), binary expects v[0-9]*.*/\1/p' <<<"$_gate")
+            _greq=$(sed -n 's/.*database is at v[0-9]*, binary expects v\([0-9]*\).*/\1/p' <<<"$_gate")
+            _gcur=${_gcur:-?}; _greq=${_greq:-?}
+        fi
         f_stop "schema.consent" "bd $BDVER refuses this store until it is migrated: schema v$_gcur -> v$_greq, ONE-WAY (the older bd must never open it afterwards). The operator's decision, never an agent's or --apply's: back up outside .beads/ with the OLD bd first, then \`bd migrate schema\`, bare \`bd migrate\` (records the version), \`bd recompute-blocked\`, \`bd hooks install\`, and a locked push. See the skill's one-way upgrade section."
         f_info "audit.skipped" "every other check reads through bd, which refuses this store, so they were skipped rather than reported wrong; re-run after the migration"
         if [ "$APPLY" = 1 ]; then
@@ -412,6 +429,11 @@ case "$_gate" in
             exit 2
         fi
         report_and_exit ;;
+    ?*)
+        # The probe failed for some other reason (server down with auto-start
+        # off, say), so a pending one-way migration can't be ruled out.
+        GATE_UNKNOWN=1
+        f_warn "schema.consent" "could not tell whether this store needs a one-way migration: the probe command failed for another reason (in server mode, is the server up?). Re-run once bd can open the store." ;;
 esac
 
 # ===========================================================================
@@ -435,6 +457,8 @@ if [ -z "$REGMIG" ]; then
     f_warn "schema.state" "could not read 'Registered Migrations:' from \`bd migrate --inspect\`"
 elif [ "$REGMIG" = 0 ] && [ "$MISMATCH" = 0 ]; then
     f_ok "schema.state" "in sync (schema ${SCHEMAV:-?}, 0 registered migrations)"
+elif [ "$REGMIG" = 0 ] && [ "$GATE_UNKNOWN" = 1 ]; then
+    f_warn "schema.state" "version mismatch reported (schema ${SCHEMAV:-?}), but with schema.consent undetermined it may be a pending one-way migration rather than a harmless stamp"
 elif [ "$REGMIG" = 0 ]; then
     f_fail "schema.state" "version stamp only (schema ${SCHEMAV:-?}, 0 registered migrations, version mismatch reported). No DDL and no data rewrite — plain \`bd migrate\` updates the stamp; safe in place even on a remote-backed database."
 else
