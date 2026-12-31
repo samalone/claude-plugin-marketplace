@@ -155,7 +155,7 @@ BD_MIN=1.3.0
 # The newest release these checks were actually exercised against. Newer is
 # allowed — refusing it would strand the tool on every bd upgrade — but it is
 # reported, because "the parsing still works" is an assumption above this line.
-BD_VERIFIED=1.4.0
+BD_VERIFIED=1.5.1
 
 # ver_lt <a> <b> — 0 (true) when a < b, comparing dot-separated numeric fields.
 # A non-numeric suffix (1.3.0-rc1) degrades to 0 for that field, which orders a
@@ -348,26 +348,38 @@ if [ "$MODE" = server ]; then
     esac
 fi
 
-# --- the 1.4 consent gate --------------------------------------------------
-# bd 1.4.0 refuses a store a 1.3.x bd created until an operator consents to a
-# ONE-WAY schema migration (v66 -> v74). In embedded mode the refusal covers
-# reads too, and every bd-derived check below then misreports: `bd dolt remote
-# list` reads as "no remote", `bd config get` as "not set", and `bd migrate
-# --inspect` as "Registered Migrations: 0" plus a version mismatch — exactly
-# the harmless-stamp shape schema.state would FAIL, because 1.4 registers its
-# migrations nowhere `--inspect` shows them (measured on 1.4.0, both modes).
-# The refusal's own JSON is the reliable signal: `bd list --json` prints a
-# `migrate_consent` object naming the current, required and pending schema.
+# --- the one-way migration gate --------------------------------------------
+# Since 1.4.0 a bd refuses a store an older bd created until an operator
+# consents to a ONE-WAY schema migration (v66 -> v74 in 1.4, -> v75 in 1.5).
+# Every bd-derived check below then misreports: `bd dolt remote list` reads as
+# "no remote", `bd config get` as "not set", and `bd migrate --inspect` as
+# "Registered Migrations: 0" plus a version mismatch — exactly the
+# harmless-stamp shape schema.state would FAIL, because bd registers these
+# migrations nowhere `--inspect` shows them.
+#
+# The refusal's own JSON is the reliable signal, in one of two shapes:
+# `migrate_consent`, or `remote_migrate_gate` when the store has a remote whose
+# schema state bd can't read. WHICH command is refused depends on the mode.
+# Embedded refuses reads, so `bd list --json` shows it. Server mode lets reads
+# through (list, context and even `bd create --dry-run` succeed) but refuses
+# `bd sql`, a bare SELECT included, so that is the probe there; on a store with
+# nothing pending it returns a row and writes nothing (all measured with 1.4.2
+# on a 1.3.4 store and 1.5.1 on a 1.4.2 one).
 # Neither bare `bd migrate` nor `--inspect`/`--dry-run` consents, so nothing
 # here can migrate; the audit stops and leaves the decision to the operator.
 _gate=$(bd list --json 2>&1) || true
+if [ "$MODE" = server ]; then
+    case "$_gate" in
+        *'"schema_skew"'*) ;;
+        *) _gate=$(bd sql --json "select 1 as one" 2>&1) || true ;;
+    esac
+fi
 case "$_gate" in
-    *'"migrate_consent"'*)
+    *'"migrate_consent"'*|*'"remote_migrate_gate"'*)
         _gj=$(sed -n '/^{/,$p' <<<"$_gate")
-        _gcur=$(jq -r '.migrate_consent.current_version // "?"' <<<"$_gj" 2>/dev/null) || _gcur="?"
-        _greq=$(jq -r '.migrate_consent.required_version // "?"' <<<"$_gj" 2>/dev/null) || _greq="?"
-        _gpend=$(jq -r '.migrate_consent.pending // "?"' <<<"$_gj" 2>/dev/null) || _gpend="?"
-        f_stop "schema.consent" "bd $BDVER refuses this store until it is migrated: schema v$_gcur -> v$_greq, $_gpend pending migration(s), ONE-WAY (bd 1.3.x must never open it afterwards). The operator's decision, never an agent's or --apply's: back up outside .beads/ with the OLD bd first, then \`bd migrate schema\`, bare \`bd migrate\` (records the version), \`bd recompute-blocked\`, \`bd hooks install\`, and a locked push. See the skill's 1.4 upgrade section."
+        _gcur=$(jq -r '(.migrate_consent // .remote_migrate_gate).current_version // "?"' <<<"$_gj" 2>/dev/null) || _gcur="?"
+        _greq=$(jq -r '.migrate_consent.required_version // .remote_migrate_gate.latest_version // "?"' <<<"$_gj" 2>/dev/null) || _greq="?"
+        f_stop "schema.consent" "bd $BDVER refuses this store until it is migrated: schema v$_gcur -> v$_greq, ONE-WAY (the older bd must never open it afterwards). The operator's decision, never an agent's or --apply's: back up outside .beads/ with the OLD bd first, then \`bd migrate schema\`, bare \`bd migrate\` (records the version), \`bd recompute-blocked\`, \`bd hooks install\`, and a locked push. See the skill's one-way upgrade section."
         f_info "audit.skipped" "every other check reads through bd, which refuses this store, so they were skipped rather than reported wrong; re-run after the migration"
         if [ "$APPLY" = 1 ]; then
             printf '\nREFUSING to apply: bd %s needs a one-way schema migration first (v%s -> v%s). That is the operator'"'"'s decision; --apply never migrates.\n' "$BDVER" "$_gcur" "$_greq"
@@ -386,6 +398,17 @@ case "$_gate" in
         f_info "audit.skipped" "every other check reads through bd, which refuses this store, so they were skipped rather than reported wrong"
         if [ "$APPLY" = 1 ]; then
             printf '\nREFUSING to apply: this store is ahead of bd %s (schema v%s). Upgrade bd first.\n' "$BDVER" "$_gcur"
+            exit 2
+        fi
+        report_and_exit ;;
+    *'table has unknown fields'*)
+        # The same situation, met earlier: an embedded store written by 1.4+
+        # uses a table format 1.3.x's engine can't parse, so it dies before it
+        # can compare schemas and prints no JSON (1.3.4, measured).
+        f_stop "schema.skew" "bd $BDVER can't read this store's table format: a newer bd wrote it. Upgrade bd (check \`brew list --pinned\`); don't try to repair the store with this one."
+        f_info "audit.skipped" "every other check reads through bd, which can't open this store, so they were skipped rather than reported wrong"
+        if [ "$APPLY" = 1 ]; then
+            printf '\nREFUSING to apply: a newer bd than %s wrote this store. Upgrade bd first.\n' "$BDVER"
             exit 2
         fi
         report_and_exit ;;
@@ -803,22 +826,22 @@ else
     f_info "gitignore.dolt-server-config" "not ignored, but embedded mode and no such file"
 fi
 
-# http_target.json / http_local_metadata.json — bd 1.4's (experimental) http
-# backend writes these into .beads/, and 1.4's doctor wants both ignored
-# ("Outdated .beads/.gitignore (missing required patterns)"). Workspaces made
-# by an older bd lack them, and embedded mode has no doctor to add them.
-HTTP_SIDECARS="http_target.json http_local_metadata.json"
-if ver_lt "$BDVER" 1.4.0; then
-    :
-else
+# Machine-local files newer bd releases write into .beads/. bd's own doctor wants
+# them ignored ("Outdated .beads/.gitignore (missing required patterns)"), but
+# workspaces made by an older bd lack the patterns, and embedded mode has no
+# doctor to add them. 1.4 brought the http backend's two; 1.5 added five more.
+SIDECARS=""
+ver_lt "$BDVER" 1.4.0 || SIDECARS="http_target.json http_local_metadata.json"
+ver_lt "$BDVER" 1.5.0 || SIDECARS="$SIDECARS dolt-backup.json dolt-backup-state.json dolt-config.log .auto-import-issues.jsonl dolt-mode-migration.json"
+if [ -n "$SIDECARS" ]; then
     _miss=""
-    for _f in $HTTP_SIDECARS; do
+    for _f in $SIDECARS; do
         is_ignored "$(relp "$BEADS_DIR/$_f")" || _miss="$_miss $_f"
     done
     if [ -z "$_miss" ]; then
-        f_ok "gitignore.http-sidecars" "ignored"
+        f_ok "gitignore.sidecars" "ignored"
     else
-        f_fail "gitignore.http-sidecars" "not ignored:$_miss — append to .beads/.gitignore (bd 1.4 requires them; workspaces made by older bd lack them)"
+        f_fail "gitignore.sidecars" "not ignored:$_miss — append to .beads/.gitignore (bd $BDVER requires them; workspaces made by older bd lack them)"
     fi
 fi
 
@@ -1027,7 +1050,7 @@ config.doctor.suppress.cursor-integration
 files.issues-jsonl
 files.interactions-jsonl
 gitignore.dolt-server-config
-gitignore.http-sidecars
+gitignore.sidecars
 gitignore.untracked
 agents.optout
 agents.block
@@ -1293,12 +1316,12 @@ apply_one() {
         append_line "$BEADS_DIR/.gitignore" 'dolt-server-config.yaml'
         did "added 'dolt-server-config.yaml' to .beads/.gitignore (bd before 1.3.1 omitted it from its pattern list)" ;;
 
-    gitignore.http-sidecars)
+    gitignore.sidecars)
         local f
-        for f in $HTTP_SIDECARS; do
+        for f in $SIDECARS; do
             is_ignored "$(relp "$BEADS_DIR/$f")" && continue
             append_line "$BEADS_DIR/.gitignore" "$f"
-            did "added '$f' to .beads/.gitignore (bd 1.4 requires it)"
+            did "added '$f' to .beads/.gitignore (bd $BDVER requires it)"
         done ;;
 
     gitignore.untracked)

@@ -40,6 +40,14 @@ if [ -n "${BDS_CONSENT:-}" ]; then
     printf 'This database is at schema v66; this bd release uses schema v74.\nbd no longer upgrades a database automatically (see the release notes).\n  Scripted/CI consent: BD_ALLOW_MIGRATE=1 bd <command>\n' >&2
     exit 1
 fi
+if [ -n "${BDS_REMOTE_GATE:-}" ]; then
+    printf 'refusing to auto-apply 8 pending schema migrations to a remote-backed database (v66 -> v74): migrating clones independently forks the schema (#4259)\n        bd migrate --force\n        (or BD_ALLOW_REMOTE_MIGRATE=1 bd migrate in scripted/CI use)\n' >&2
+    exit 1
+fi
+if [ -n "${BDS_OLD_FORMAT:-}" ]; then
+    printf 'Error: failed to open database: embeddeddolt: init schema: schema skew check: probing schema_migrations existence: Error 1105: table has unknown fields\n' >&2
+    exit 1
+fi
 if [ -n "${BDS_SKEW:-}" ]; then
     printf 'Error: schema version mismatch: database is at v74, binary knows up to v66 (8 migrations ahead)\n' >&2
     exit 1
@@ -111,6 +119,20 @@ dead_pid() { sh -c 'exit 0' & local p=$!; wait "$p"; echo "$p"; }
     [[ "$output" == *"ONE-WAY schema migration"* ]]
     [[ "$output" == *"do NOT run"* ]]
     ! grep -q '^push ' "$BDS_LOG"
+}
+
+@test "bd-sync: the remote migration gate is named, and never acted on" {
+    BDS_REMOTE_GATE=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ONE-WAY schema migration"* ]]
+    [[ "$output" == *"BD_ALLOW_REMOTE_MIGRATE, whatever"* ]]
+    ! grep -q '^push ' "$BDS_LOG"
+}
+
+@test "bd-sync: a store too new for this bd to parse is named as a newer bd's" {
+    BDS_OLD_FORMAT=1 sync_in "$REPO"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"NEWER bd"* ]]
 }
 
 @test "bd-sync: a store a newer bd migrated is named, and the skew override forbidden" {

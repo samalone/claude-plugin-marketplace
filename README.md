@@ -125,8 +125,8 @@ Additions to the **public** beads plugin (`beads@beads-marketplace`), not a repl
   `scripts/bd-sync.sh`, which agents run after each `git push`.
 - `backup.git-push` off; `dolt.auto-commit` left at bd's default
 - schema matched to the installed `bd`, and mode-appropriate health checks. A
-  store bd refuses until an operator consents to a one-way migration (bd 1.4
-  on a 1.3.x store), or one a newer bd already migrated, is a single STOP: the
+  store bd refuses until an operator consents to a one-way migration (such
+  as bd 1.5 on a 1.4 store), or one a newer bd already migrated, is a single STOP: the
   audit and `--apply` never migrate, and `bd-sync.sh` tells agents not to
 
 The checks are performed by `scripts/config-audit.sh`. Without `--apply` it is

@@ -285,7 +285,9 @@ cmd_switch() {
     # Re-verified on 1.4.0 2026-12-19: the change-mode bats suite passes with a
     # 1.4.0 binary on PATH against stores 1.4.0 created. A 1.3.x store under
     # 1.4 is refused by bd's own consent gate before this script can act on it.
-    case "$_ver" in 1.1.*|1.2.*|1.3.*|1.4.*) ;; *) die "this script is verified for bd 1.1.x-1.4.x; found: ${_ver:-unknown} — re-verify the commands above before widening this gate" ;; esac
+    # Re-verified on 1.5.1 2026-12-31, the same way; on a 1.4.2 store that 1.5
+    # has not migrated it stops at the schema check below, in both modes.
+    case "$_ver" in 1.1.*|1.2.*|1.3.*|1.4.*|1.5.*) ;; *) die "this script is verified for bd 1.1.x-1.5.x; found: ${_ver:-unknown} — re-verify the commands above before widening this gate" ;; esac
     [ "$BACKEND" = dolt ] || die "backend is '$BACKEND', expected 'dolt'"
     case "$CUR" in embedded|server) ;; *) die "unexpected current dolt_mode: '$CUR'";; esac
 

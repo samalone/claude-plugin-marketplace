@@ -98,7 +98,7 @@ Fixture traps for the bats harness live in `test/CLAUDE.md`. Two more gotchas:
 - **Two different bd version gates, deliberately.** `config-audit.sh` declares a
   MINIMUM (`BD_MIN=1.3.0`) and CI asserts it by running the script's own
   `--check-version`, so there is no duplicated constant to drift. `change-mode.sh`
-  still declares a verified RANGE (1.1.x-1.4.x) and keeps the paired
+  still declares a verified RANGE (1.1.x-1.5.x) and keeps the paired
   script/workflow gate described above. Don't merge the two schemes without
   deciding which one each script wants.
 - **`yq` here means mikefarah/yq v4**, the Go binary. `apt install yq` on Debian

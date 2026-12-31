@@ -197,6 +197,7 @@ bdt_teardown() {
     fi
     safe_rm "${PROJECT:-}"
     safe_rm "${ORIGIN:-}"
+    [ -n "${PROJECT:-}" ] && safe_rm "$PROJECT.bin"     # a test's stub-bd directory
     # change-mode writes backups to ${TMPDIR:-/tmp}/beads-change-mode-backup-<db>-<mode>.XXXX
     local db="${BDT_DB:-}"
     if [ -n "$db" ]; then

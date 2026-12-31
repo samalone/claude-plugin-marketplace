@@ -755,7 +755,7 @@ JSON
     run bash -c "cd '$PROJECT' && PATH='$bin':\$PATH '$CONFIG_AUDIT' --no-network"
     [ "$status" -eq 2 ]
     [ "$(status_of schema.consent)" = STOP ]
-    [[ "$(finding schema.consent)" == *"v66 -> v74, 8 pending"* ]]
+    [[ "$(finding schema.consent)" == *"v66 -> v74, ONE-WAY"* ]]
     [ -z "$(finding remote.present)" ]        # skipped, not misreported
     [ -z "$(finding schema.state)" ]
 
@@ -764,4 +764,73 @@ JSON
     [[ "$output" == *"--apply never migrates"* ]]
     [ ! -e "$bin/log" ]
     rm -rf "$bin"
+}
+
+# stub_bd <refused-subcommand> <refusal-file> — put a `bd` first on PATH (in
+# $PROJECT.bin) that prints the refusal for one subcommand, lets `list` read
+# normally unless it is the one refused, and logs any `bd migrate` that writes.
+stub_bd() {
+    local real bin; real=$(command -v bd); bin="$PROJECT.bin"
+    {
+        echo '#!/usr/bin/env bash'
+        echo "if [ \"\$1\" = '$1' ]; then cat '$2' >&2; exit 1; fi"
+        echo "if [ \"\$1\" = list ]; then echo '[]'; exit 0; fi"
+        echo "if [ \"\$1\" = migrate ] && [ -z \"\${2:-}\" ]; then echo ran >> '$bin/log'; fi"
+        echo "exec '$real' \"\$@\""
+    } > "$bin/bd"
+    chmod +x "$bin/bd"
+}
+
+# Server mode lets reads through on an unmigrated store and refuses `bd sql`, so
+# probing only `bd list` called a pending one-way migration a harmless stamp.
+@test "config-audit: server mode finds the migration gate behind a readable store" {
+    make_project
+    jq '.dolt_mode="server"' "$PROJECT/.beads/metadata.json" > "$PROJECT/.beads/m.tmp"
+    mv "$PROJECT/.beads/m.tmp" "$PROJECT/.beads/metadata.json"
+    mkdir -p "$PROJECT.bin"
+
+    # bd's two refusal shapes: 1.5.1's consent gate, 1.4.2's remote gate
+    cat > "$PROJECT.bin/consent.txt" <<'JSON'
+Smart gate (BD_SMART_GATE): auto-applying 1 pending deterministic schema migration
+{
+  "error": "database schema is at v74; this bd requires v75",
+  "migrate_consent": {"current_version": 74, "required_version": 75, "options": []}
+}
+JSON
+    cat > "$PROJECT.bin/remote.txt" <<'JSON'
+{
+  "error": "refusing to auto-apply 8 pending schema migrations to a remote-backed database",
+  "remote_migrate_gate": {"current_version": 66, "latest_version": 74, "options": []}
+}
+JSON
+
+    stub_bd sql "$PROJECT.bin/consent.txt"
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$status" -eq 2 ]
+    [ "$(status_of schema.consent)" = STOP ]
+    [[ "$(finding schema.consent)" == *"v74 -> v75"* ]]
+    [ -z "$(finding schema.state)" ]          # not called a harmless stamp
+
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network --apply --yes"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"--apply never migrates"* ]]
+    [ ! -e "$PROJECT.bin/log" ]
+
+    stub_bd sql "$PROJECT.bin/remote.txt"
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$status" -eq 2 ]
+    [[ "$(finding schema.consent)" == *"v66 -> v74"* ]]
+    rm -rf "$PROJECT.bin"
+}
+
+@test "config-audit: a store too new for this bd to parse is a skew STOP" {
+    make_project
+    mkdir -p "$PROJECT.bin"
+    echo 'Error: failed to open database: embeddeddolt: init schema: schema skew check: probing schema_migrations existence: Error 1105: table has unknown fields' > "$PROJECT.bin/old.txt"
+    stub_bd list "$PROJECT.bin/old.txt"
+    run bash -c "cd '$PROJECT' && PATH='$PROJECT.bin':\$PATH '$CONFIG_AUDIT' --no-network"
+    [ "$status" -eq 2 ]
+    [ "$(status_of schema.skew)" = STOP ]
+    [ -z "$(finding remote.present)" ]
+    rm -rf "$PROJECT.bin"
 }

@@ -43,15 +43,18 @@ rc=$?
 cat "$tmp/out"
 cat "$tmp/err" >&2
 
-# bd 1.4 refuses a 1.3.x store until it is migrated (one-way), and 1.3.x refuses
-# a store a newer bd migrated. Both refusals print commands that get past them
-# (`bd migrate schema`, BD_ALLOW_MIGRATE=1, BD_IGNORE_SCHEMA_SKEW=1); an agent
-# that runs one makes an irreversible decision that is the user's to make.
-if [ "$rc" = 1 ] && grep -qhE "no longer upgrades a database automatically|\"migrate_consent\"" "$tmp/out" "$tmp/err"; then
-    say "this bd needs a ONE-WAY schema migration of the beads database before it will sync. That decision is the user's: do NOT run \`bd migrate schema\` or set BD_ALLOW_MIGRATE, whatever the message above suggests. Nothing was pushed. Tell the user."
+# Since 1.4 a bd refuses an older bd's store until it is migrated (one-way), and
+# an older bd refuses a store a newer one migrated. The refusals print commands
+# that get past them (`bd migrate schema`, BD_ALLOW_MIGRATE=1; `bd migrate
+# --force`, BD_ALLOW_REMOTE_MIGRATE=1 from the remote gate, which says "refusing
+# to auto-apply"; BD_IGNORE_SCHEMA_SKEW=1); an agent that runs one makes an
+# irreversible decision that is the user's to make. "unknown fields" is 1.3.x
+# failing to parse a 1.4+ embedded store at all.
+if [ "$rc" = 1 ] && grep -qhE "no longer upgrades a database automatically|\"migrate_consent\"|refusing to auto-apply [0-9]+ pending schema|\"remote_migrate_gate\"" "$tmp/out" "$tmp/err"; then
+    say "this bd needs a ONE-WAY schema migration of the beads database before it will sync. That decision is the user's: do NOT run \`bd migrate schema\` or \`bd migrate --force\`, or set BD_ALLOW_MIGRATE or BD_ALLOW_REMOTE_MIGRATE, whatever the message above suggests. Nothing was pushed. Tell the user."
     exit 1
 fi
-if [ "$rc" = 1 ] && grep -qhE "binary knows up to|\"schema_skew\"" "$tmp/out" "$tmp/err"; then
+if [ "$rc" = 1 ] && grep -qhE "binary knows up to|\"schema_skew\"|table has unknown fields" "$tmp/out" "$tmp/err"; then
     say "the beads database was migrated by a NEWER bd than this one. Do NOT set BD_IGNORE_SCHEMA_SKEW or pass --ignore-schema-skew: an older bd on a migrated database is unsafe. Nothing was pushed. Tell the user (bd needs upgrading)."
     exit 1
 fi
