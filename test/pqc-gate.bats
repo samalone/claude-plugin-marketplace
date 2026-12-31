@@ -105,6 +105,21 @@ edit_json() {
     [[ "$output" != *"=sa;"* ]]
 }
 
+@test "scanner finds the algorithms the agencies said to remove first" {
+    mkdir -p "$BATS_TEST_TMPDIR/proj"
+    echo 'ike = aes256-sha256-modp2048s256!' > "$BATS_TEST_TMPDIR/proj/swan.conf"
+    echo 'openssl dhparam -dsaparam 2048' > "$BATS_TEST_TMPDIR/proj/dh.sh"
+    echo '<enclosure sparkle:dsaSignature="AAAA"/>' > "$BATS_TEST_TMPDIR/proj/appcast.xml"
+    echo 'use bls12_381::pairing;' > "$BATS_TEST_TMPDIR/proj/p.rs"
+    echo 'the tables blur and blast past the kiosk' > "$BATS_TEST_TMPDIR/proj/plain.txt"
+    run "$SCAN" "$BATS_TEST_TMPDIR/proj"
+    [[ "$output" == *swan.conf:1:* ]]
+    [[ "$output" == *dh.sh:1:* ]]
+    [[ "$output" == *appcast.xml:1:* ]]
+    [[ "$output" == *p.rs:1:* ]]
+    [[ "$output" != *plain.txt* ]]
+}
+
 @test "scanner skips .NET build output and finds XML-escaped keys" {
     mkdir -p "$BATS_TEST_TMPDIR/proj/bin" "$BATS_TEST_TMPDIR/proj/obj"
     echo '<value>&lt;RSAKeyValue&gt;&lt;Modulus&gt;AQAB</value>' > "$BATS_TEST_TMPDIR/proj/app.config"

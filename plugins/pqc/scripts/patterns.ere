@@ -32,3 +32,6 @@ cryptography\.hazmat\.primitives\.asymmetric|\bfrom nacl\b|\bimport nacl\b|\bPyN
 \b(TrustServerCertificate|HostNameInCertificate)\b|\bEncrypt[[:space:]]*=
 \b(signtool|AssemblyOriginatorKeyFile|SignAssembly|DelaySign|SignManifests|ManifestCertificateThumbprint|ManifestKeyFile)\b
 \b(MLKem|MLDsa|SlhDsa|CompositeMLDsa|CompositeMLKem)\b
+\b(dsaparam|ssl_dhparam|ssl-dh-param|modp1024s160|modp2048s224|modp2048s256|DHGroup24|PFS24)\b|\bRFC ?5114\b
+\b(sparkle:dsaSignature|SUPublicDSAKeyFile|dsa-sha1|dsa(1024|2048|3072))\b
+\b((BLS|bls)12[-_]?(377|381)|(BN|bn)[-_]?254|alt_bn128|bls_?signatures?|[Gg]roth16|KZG|kzg|py_ecc|blst|tlock)\b

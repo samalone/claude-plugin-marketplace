@@ -100,8 +100,9 @@ For each finding, record:
   - signing fails all at once when the algorithm breaks ("trust now, forge
     later");
   - key exchange and encryption are exposed to harvest-now-decrypt-later;
-- **which break it depends on: RSA, EC, or both.** Once the weak family is
-  named, the whole audit can be re-triaged in minutes;
+- **which break it depends on:** RSA; EC under 384 bits; P-384 or larger;
+  finite-field DH or DSA; pairings. The dates differ by family (D-12), and if
+  another is named, the whole audit can be re-triaged in minutes;
 - lifetime of the data or trust;
 - whether it is internet-facing or widely depended on;
 - whether we control both ends, and whether it can be updated after shipping;
@@ -113,6 +114,9 @@ For each finding, record:
 **Raise the priority of** shipped clients that pin keys (checklist 46), and of
 regulated software with long data retention (checklist 62): both change slowly
 and hold data for a long time.
+
+**DSA, DH groups 22 to 24 and pairings come first** (checklist 68, D-12): the
+agencies say to mitigate them immediately, whatever their tier.
 
 **A P-256 CA key in a served chain (checklist 65) has a hard date:** it must
 be replaced before Chrome's 2027-03-15 cutoff, whatever its tier. Under a
@@ -141,8 +145,10 @@ from the P-256 ones by 2027-01-11 and plans to revoke them on 2027-03-15.
    IPs, segment the network.
 
 Within each step, quick wins with broad reach go first. TLS (step 1) and any other key exchange
-fall under the **2027-03-31** deadline; the rest under **2027-06-30** (D-6).
-For public endpoints, keep a classical fallback and log the negotiated group
+fall under the **2027-03-31** deadline; the rest under **2027-06-30** (D-6). A
+256-bit curve key with no PQC path by then is swapped to RSA-3072+ or P-384
+before **2027-12-31** (D-12).
+For public endpoints, keep a classical fallback (P-384, then X25519) and log the negotiated group
 before tightening (D-5).
 
 ## 5. Anything blocked

@@ -22,11 +22,12 @@ holds.
    - Look for the same gap in nginx, HAProxy, Caddy, cloud load balancers and
      CDNs.
    - Fix: list the groups explicitly. For Envoy Gateway that is
-     `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, X25519,
-     P-384, P-256]`, which keeps P-256 last (D-9) and adds P-384 as the
-     fallback Firefox will prefer. Verified on the wire with Envoy Gateway
-     1.9.4: the hybrid is negotiated, and X25519, P-384, P-256 and TLS 1.2
-     are still accepted. *(ess-kubernetes, 2026-12-07)*
+     `ClientTrafficPolicy` `spec.tls.ecdhCurves: [X25519MLKEM768, P-384,
+     X25519]`, plus P-256 last only if old clients need it. P-384 goes before
+     X25519 since D-12; an endpoint set up earlier with X25519 second needs
+     reordering. The same four groups in the older order (X25519 before
+     P-384) were verified on the wire with Envoy Gateway 1.9.4: the hybrid is
+     negotiated, and X25519, P-384, P-256 and TLS 1.2 are still accepted. *(ess-kubernetes, 2026-12-07)*
    - Check **every public hostname**; don't assume one ingress setting covers
      them all. Probe with the commands in "Probing on the wire" below.
    - Also check the legs that aren't public: CDN to origin (often opt-in),
@@ -48,8 +49,9 @@ holds.
      Short-lived ACME certificates make a later switch quick.
      *(ess-kubernetes)*
    - **Don't switch RSA to ECDSA, or ECDSA to RSA, on speculation** (D-4).
-     The exceptions: P-256 (item 65), and an ECDSA ACME leaf key, which moves
-     to RSA-3072 at its next renewal where that's cheap (D-10). A **new**
+     The exceptions: P-256 (item 65; NIST disallows it after 2027-12-31), and
+     an ECDSA ACME leaf key, which moves to RSA-3072 at its next renewal where
+     that's cheap (D-10, D-12). A **new**
      certificate is RSA-3072+ (D-10).
    - **Make sure renewal also rotates the private key**, so a key that is ever
      recovered ages out at the next renewal. In cert-manager that is
@@ -459,16 +461,16 @@ where the cluster's operator configures an ML-DSA signing key.
       later**, which finalized the name. Keys made with 10.5's `@openssh.com`
       variant would need regenerating. GitHub doesn't accept ML-DSA keys yet,
       for authentication or signing. *(maintenance, 2026-12-06)*
-15. **Revisit once the affected algorithms are disclosed:** *(ess-kubernetes)*
-    The BSI named elliptic curves on 2026-12-18, unvalidated (D-11): new
-    work already avoids 256-bit curves, and existing EC keys here move to
-    PQC as soon as it exists for them; the classical swaps below wait for
-    validation.
+15. **Existing 256-bit curve keys, which have an end date (D-12).**
+    *(ess-kubernetes; US agencies and NIST, 2026-12-30)* P-256 and Ed25519
+    keys go to PQC where it exists. Otherwise they go to RSA-3072+ (else
+    P-384) at any cheap rotation, and all before 2027-12-31. Record the PQC
+    path and the next natural rotation for each:
     - certificate key type;
-    - the edge's classical fallback group (X25519 vs P-256);
+    - the edge's classical fallback group (P-384 before X25519, item 1);
     - SSH host and user keys;
     - DKIM keys.
-    - **P-256 has already been singled out (D-9), so inventory it now:**
+    - **For P-256, look for:**
       ES256 JWTs, `ecdsa-sha2-nistp256` SSH host and user keys, P-256 in TLS
       group lists, cosign and other ECDSA signing keys, Apple Secure Enclave
       and App Attest keys, Android StrongBox and AndroidKeyStore keys, and
@@ -492,7 +494,8 @@ where the cluster's operator configures an ML-DSA signing key.
     platforms accept them. *(maintenance)*
     - **Upstream releases we verify by a classical signature.** rclone's
       `SHA256SUMS` is PGP-signed with a DSA key and a `Hash: SHA1` header,
-      which is classical and weak. Pinning the downloaded artifact by SHA-256
+      which is classical and weak (DSA is among the "most vulnerable", and NIST
+      disallows signing with it: item 68). Pinning the downloaded artifact by SHA-256
       in the Dockerfile doesn't depend on that signature after the pin is
       made, so prefer hash pins, checked once against the signature when you
       update them. Track the upstream's signing scheme (D-3) when the
@@ -508,6 +511,31 @@ where the cluster's operator configures an ML-DSA signing key.
 44. **SHA-1 in git object IDs.** Low priority. Nothing announced implicates it,
     and quantum attacks barely weaken hashes. Note it; don't chase it.
     *(maintenance)*
+
+68. **DSA, DH groups 22 to 24, or pairing-based cryptography.** *(US agencies,
+    2026-12-30; D-12)* The agencies call these "the most vulnerable" and say to
+    mitigate them immediately. Fix them before anything else in this list,
+    without waiting for PQC. Where to look [model, except as marked]:
+    - **DSA:** `ssh-dss` keys and `authorized_keys` entries; old GPG primary
+      keys (`gpg --list-keys` shows `dsa1024`, `dsa2048` or `dsa3072`) and
+      upstream releases signed with one (item 43); Sparkle's legacy
+      `sparkle:dsaSignature` and `SUPublicDSAKeyFile` (Sparkle 2's `edSignature`
+      is Ed25519, so it falls under item 15); .NET `DSACryptoServiceProvider`;
+      XML signatures using `dsa-sha1`. Verifying old signatures is still
+      allowed, but a verifier that **accepts** a DSA key for new input is the
+      exposure: remove the key.
+    - **DH groups 22, 23, 24** (RFC 5114): IPsec and IKE proposals, written
+      `modp1024s160`, `modp2048s224`, `modp2048s256` in strongSwan, and
+      `DHGroup24` or `PFS24` in Azure VPN. Use a hybrid ML-KEM proposal if both
+      ends have one; else group 20 (P-384), or a safe-prime group (15 or 16).
+    - **Custom TLS DH parameters** (`ssl_dhparam`): NIST disallows FIPS 186-type
+      parameters at any size, which is what `openssl dhparam -dsaparam` makes.
+      The RFC 7919 `ffdhe` groups and a plain `openssl dhparam` are safe
+      primes. Simplest is to drop DHE suites: TLS 1.3 doesn't need them.
+    - **Pairings:** BLS signatures and BLS12-381 or BN254 (`alt_bn128`) curves,
+      zk-SNARKs such as Groth16, KZG commitments, BBS credentials, and
+      identity- or attribute-based encryption, including drand timelock. They
+      usually arrive through a dependency, so check the lockfile too.
 
 ## F. Passkeys / WebAuthn
 

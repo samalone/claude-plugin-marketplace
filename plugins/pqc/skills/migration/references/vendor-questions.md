@@ -80,4 +80,7 @@ Implement, Communicate and Educate.
 - **The guide expects hybrid modes to be temporary.** Vendors should say when
   they will drop the hybrid and go PQC-only.
 - **The guide works to the end of 2030** (taken from ASD's own targets) as the
-  date by which vendor offerings should be ready.
+  date by which vendor offerings should be ready. It predates NIST's 2026-12-30
+  dates, so also ask: **when will the product stop using P-256, Ed25519 and
+  other curves under 384 bits** (disallowed after 2027-12-31), and does it use
+  DSA, DH groups 22 to 24 or pairings anywhere?

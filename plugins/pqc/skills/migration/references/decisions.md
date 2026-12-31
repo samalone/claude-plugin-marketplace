@@ -6,7 +6,61 @@ D-n**; don't delete it.
 
 ---
 
+## D-12 · 2026-12-30 · 256-bit curves out by the end of 2027; named algorithms out now (amends D-4, D-5, D-6, D-10, D-11)
+
+On 2026-12-30 five US agencies named the algorithms to migrate first, and NIST
+replaced its 2030/2035 dates (sources.md). Curves under 384 bits, including
+P-256 and Ed25519, are deprecated now and disallowed after 2027-12-31.
+RSA-2048+ and P-384/P-521 are acceptable through 2028 and planned to be
+disallowed after 2032.
+
+- **DSA, the deprecated DH groups (IKE 22, 23, 24, and any DH with FIPS
+  186-type parameters) and pairing-based cryptography:** remove as soon as an
+  audit finds them. Where that isn't possible at once, cut the exposure or
+  add a layer, and tell me. This outranks the usual priority order.
+- **Existing 256-bit curve signing, certificate and key-agreement keys:**
+  1. to PQC as soon as it exists for that use (unchanged from D-11);
+  2. otherwise to **RSA-3072+**, else **P-384**, at any **cheap rotation**
+     (an ACME renewal, a key that is being replaced anyway). For key
+     agreement and encryption that means P-384, not RSA key transport;
+  3. whatever still has no PQC path on **2027-06-30** is swapped as well,
+     finishing before **2027-12-31**.
+
+  A key that can't be swapped classically either (X25519-only protocols such
+  as WireGuard) is raised with me, not left.
+- **Hardware-forced P-256** (D-9's test: passkeys, App Attest, StrongBox,
+  Secure Enclave below OS 26) is **exempt** and tracked (D-3).
+- **Public TLS fallbacks:** list `X25519MLKEM768`, then **P-384**, then
+  X25519, with P-256 last or absent. Drop X25519 and P-256 by **2027-12-31**,
+  from the logged data (D-5).
+- **Unchanged:** the hybrid (D-1), whose X25519 half is carried by ML-KEM;
+  D-6's 2027-03-31 and 2027-06-30 dates, which are ahead of NIST's; no
+  classical swaps for existing RSA or P-384 keys (D-4).
+
+**Why:** the agencies now say officially what D-11 had from an unvalidated BSI
+notice, with a date. Waiting until mid-2027 avoids rotating most keys twice,
+because PQC support is arriving quickly; the backstop keeps the wait from
+becoming permanent. NIST's dates bind federal systems, not these projects, so
+adopting the 2027 one is a choice. RSA stays ahead of P-384 because the BSI
+puts 384-bit curves at risk and nobody has said that of RSA. In TLS, P-384
+first means recorded fallback traffic isn't protected only by a curve on the
+list. The cost is an extra round trip for clients that guess X25519, and more
+CPU.
+
+**Not adopted:** swapping every 256-bit key now (two rotations for most), or
+dropping the X25519 fallback now (cuts off clients with neither the hybrid nor
+P-384).
+
+**Revisit when:** the agencies or the labs publish attack costs, RSA or P-384
+is named, NIST moves a date, or a browser or OS distrusts 256-bit leaf keys.
+
+---
+
 ## D-11 · 2026-12-22 · No 256-bit curves in new work; existing EC keys go to PQC first (amends D-4, D-9, D-10)
+
+*Amended by D-12: existing 256-bit curve keys no longer stay put indefinitely;
+they are swapped to RSA-3072+ or P-384 before 2027-12-31 if PQC hasn't
+arrived.*
 
 On 2026-12-18 Germany's **BSI** became the first official source to name the
 family: elliptic-curve cryptography "steht aktuell im Fokus der KI-gestützten
@@ -53,7 +107,9 @@ OS extends its distrust to 256-bit leaf keys or Ed25519.
 ## D-10 · 2026-12-10 · New classical signing stopgaps lean to RSA-3072+ (amends D-4, D-9)
 
 *Amended by D-11: the BSI has since named elliptic curves officially, so
-Ed25519 is out of new work and P-384 is the only EC fallback.*
+Ed25519 is out of new work and P-384 is the only EC fallback. Amended by
+D-12: existing 256-bit curve keys now move too. NIST has since dropped the
+2030 date for RSA-2048 cited below; RSA-3072+ still stands for new work.*
 
 The New York Times reported on 2026-12-07, from anonymous sources, that
 elliptic-curve cryptography is the family the AI findings weakened
@@ -173,6 +229,9 @@ hedge without inventing formats.
 
 ## D-6 · 2026-12-06 · Staged deadlines for my projects
 
+*Checked against NIST's faster timeline on 2026-12-30: the dates hold, and
+D-12 adds 2027-12-31 for 256-bit curve keys.*
+
 | By | What |
 |---|---|
 | **2027-03-31** | Hybrid key exchange (`X25519MLKEM768`, `mlkem768x25519-sha256`) on everything we control: public and internal TLS endpoints, our outbound clients, SSH. |
@@ -188,6 +247,9 @@ is named.
 
 ## D-5 · 2026-12-06 · Drop classical fallbacks only where we control every client
 
+*Amended by D-12: on public endpoints P-384 comes before X25519, and X25519
+goes by 2027-12-31.*
+
 - **Endpoints where we control every client** (internal services, APIs only our
   own apps call): once the hybrid is verified on the wire, require TLS 1.3 and
   offer only hybrid groups.
@@ -202,7 +264,9 @@ old clients we can't upgrade. The logging step comes from ess-kubernetes.
 
 *Amended by D-9: no P-256 in new work. Amended by D-10: new classical
 signing stopgaps prefer RSA-3072+. Amended by D-11: no Ed25519 in new work,
-and existing 256-bit curve keys move to PQC as soon as it exists for them.*
+and existing 256-bit curve keys move to PQC as soon as it exists for them.
+Amended by D-12: 256-bit curve keys PQC doesn't reach in time are swapped to
+RSA-3072+ or P-384.*
 
 When new code has to use classical public-key crypto because no PQC option
 exists yet (JWT libraries without ML-DSA, passkeys, public TLS certificates):
@@ -287,15 +351,12 @@ For my own projects (none are National Security Systems):
 
 ## Open questions
 
-- **NIST's revised timeline.** Reportedly announced on 2026-12-03 but not yet
-  published. **Already monitored in Claude Duet** (as of 2026-12-06), so don't
-  request another monitor. When it lands, revisit D-6.
-- **When the weak family is named:** revisit D-1, D-4 and D-7, and re-triage
-  audits by their RSA/EC tags.
-  Partial signal so far: browsers single out P-256 (D-9), and on
-  2026-12-18 the BSI named elliptic curves, 256- and 384-bit alike, as the
-  focus, unvalidated (D-11). Anthropic, OpenAI and the US agencies still name
-  nothing, and no official source mentions RSA.
+- **NIST's revised timeline:** answered 2026-12-30 (D-12). The page says it
+  will change as results are assessed, so re-read it when advising on dates.
+  Its Duet monitor (as of 2026-12-06) should now watch that page.
+- **The attacks themselves:** the agencies named algorithms, not methods or
+  costs. If RSA, P-384 or safe-prime DH is ever named, revisit D-10 to D-12
+  and re-triage audits by their RSA/EC tags.
 - **EO 14412 follow-ups:** the FAR rules for contractors (proposed rule due
   2026-12-19 and 2027-03-19) and CISA's CBOM minimum elements (due
   2027-03-19). They matter if a project sells to the government or is asked

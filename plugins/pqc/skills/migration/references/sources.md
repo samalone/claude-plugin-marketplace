@@ -6,6 +6,97 @@ the top, with the date read.
 
 ---
 
+## ODNI / ONCD / NSA / CISA / NIST: "USG Follow-Up Joint Statement on Post-Quantum Cryptography"
+
+- **Published:** 2026-12-30. **Read:** 2026-12-30, in full, on cisa.gov.
+  NSA's copy returns HTTP 403 to automated fetches; the user supplied its text,
+  which matches.
+- **URLs:**
+  https://www.cisa.gov/news-events/news/usg-follow-joint-statement-post-quantum-cryptography
+  and
+  https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/
+- **Says:**
+  - "mathematical discoveries by U.S. frontier SI labs have revealed novel
+    findings that pose a risk to some traditional public key cryptography.
+    Our assessment has not changed".
+  - To be "migrated to PQC on an accelerated timeline":
+    - "DSA (Digital Signature Algorithm)";
+    - "Deprecated Diffie-Hellman groups (such as IKE groups 22, 23 and 24)";
+    - "Elliptic Curve Pairing-based cryptography";
+    - "Cryptography based on Prime Field Elliptic Curves other than P-384 or
+      P-521 (such as EC DH P-256, EC DSA P-256, or Ed25519)".
+  - **Ranking:** DSA, the deprecated DH groups and pairings "are the most
+    vulnerable and should be mitigated immediately by configuring or updating
+    to approved cryptography, implementing other compensating controls which
+    eliminate exposure to adversary attack, and/or adding layers of
+    protection". Elliptic curves "should be quickly transitioned in
+    accordance with NSA's CSA and guidance from NIST and CISA".
+  - **Interim:** "industry should migrate to algorithms that remain approved
+    in NIST's revised cryptographic algorithm guidelines" (next entry). NSS:
+    CNSA 2.0, "or CNSA 1.0 until the 2.0 algorithm implementations are
+    possible".
+  - **Prioritize** high-value assets, long-term sensitive data, "keys
+    underpinning trust infrastructure and authentication", internet-facing
+    systems, and time to transition.
+- **Doesn't say:** what the attacks are, their cost, or whether any is
+  practical; anything about RSA, P-384 or P-521 beyond leaving them off the
+  list; X25519 or secp256k1 by name (both are prime-field curves "other than
+  P-384 or P-521", so the wording covers them); anything about hybrids.
+- **Why those three first** (opinion, Symbolic Software,
+  https://symbolic.software/blog/2026-12-31-usg-post-quantum-follow-up/, via a
+  fetch summary): they "share an exposure to finite-field discrete
+  logarithms, which plain elliptic curves do not". The post also relays, from
+  the New York Times (not read), a senior official calling attacks on them
+  "fairly low-resource". Neither is in the statement.
+- **Status:** official. Basis of D-12.
+
+## NIST: Cryptographic Algorithm Transitions (web page, 2026-12-30)
+
+- **Read:** 2026-12-30: the overview, the timelines page and its CSV and JSON
+  data. **It is updated in place, so re-read it before quoting a date.**
+- **URLs:** https://csrc.nist.gov/projects/crypto-transitions and
+  https://csrc.nist.gov/projects/crypto-transitions/timelines (data:
+  https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.csv).
+  Announced at
+  https://csrc.nist.gov/News/2026/accelerating-cryptographic-algorithm-transition
+- **Says:**
+  - "The statuses and dates on this page **supersede** the transition
+    guidelines in SP 800-131A and NIST IR 8547."
+  - The reasons are progress toward a quantum computer "along with
+    cryptanalytic advances recently disclosed by U.S. frontier SI labs". NIST
+    "remains confident in the security of its PQC standards".
+  - **Statuses** (dates are "after December 31" of the year):
+
+    | Algorithm | Now | 2027 | 2028 | 2032 |
+    |---|---|---|---|---|
+    | ECDSA/ECDH on P-224, P-256, K/B-233, K/B-283; Ed25519 | deprecated | disallowed | | |
+    | ECDSA/ECDH on K/B-409, K/B-571 | deprecated | | | disallowed |
+    | ECDSA/ECDH on P-384, P-521; Ed448 | acceptable | | deprecated | disallowed |
+    | RSA signatures and OAEP, **2048 bits and up** | acceptable | | deprecated | disallowed |
+    | Finite-field DH, safe-prime group, 2048 bits and up | acceptable | | deprecated | disallowed |
+    | Finite-field DH, FIPS 186-type parameters, any size | disallowed | | | |
+    | DSA signing | disallowed | | | |
+    | RSAES-PKCS1-v1_5 key transport (JOSE `RSA1_5`) | disallowed | | | |
+    | SHA-1 signing | disallowed | | | |
+
+    The 2032 step is "planned". Where new use is disallowed, verifying and
+    recomputing keys become "legacy use", for material protected while the
+    algorithm was still allowed.
+  - **Hybrids:** once disallowed, ECDH "can still be one input to an approved
+    composite (hybrid) key-establishment technique, such as one that combines
+    it with ML-KEM, as long as another input comes from an approved
+    key-establishment scheme". ECDSA, EdDSA and RSA can likewise be one
+    component of a dual signature with an approved one.
+  - **Defaults:** it recommends ML-KEM-768 and ML-DSA-65 (D-1).
+  - **Symmetric:** SHA-224 and the other 112-bit hashes, and SHA-1 outside
+    signatures, are disallowed after 2030; 3DES encryption already is.
+- **Doesn't say:** anything about **X25519**: neither the page nor its data
+  mentions it. Elliptic-curve DH "not conforming to SP 800-56A" is listed as
+  disallowed without naming a scheme. Pairing-based schemes don't appear
+  either: they were never NIST-approved. RSA-2048 and RSA-3072 get the same
+  dates.
+- **Status:** official; binding on federal use only. Basis of D-12.
+
 ## BSI: *Update: Auswirkungen fortschrittlicher KI-Modelle auf Kryptografie* (2026-12-15, updated 2026-12-18)
 
 - **Read:** 2026-12-22, after Duet reported it (German version).
@@ -691,6 +782,9 @@ Binding only on National Security Systems, but its reasoning carries over:
 
 ## NIST IR 8547: "Transition to Post-Quantum Cryptography Standards" (final)
 
+- **Its deprecation dates are superseded** by NIST's transitions page
+  (2026-12-30, above). The rest (approved algorithms, hybrids, priorities)
+  still stands.
 - **Published:** October 2026, approved 2026-10-21. **Read:** 2026-12-06.
   It predates the December disclosures and is framed entirely around quantum
   computing.
