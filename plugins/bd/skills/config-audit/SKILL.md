@@ -71,12 +71,13 @@ For a single-user, single-machine project:
 ## Before you touch anything
 
 - **Requires bd 1.3.0 or newer.** Everything below was written against 1.3.0 and
-  re-verified on 1.3.4 (2026-12-08); where 1.3.1–1.3.4 changed a behaviour, the
-  note says so. `scripts/config-audit.sh` refuses to run on anything older
-  rather than produce confidently wrong findings. bd is still a fast-moving tool,
-  so on a *newer* release confirm a surprising command with `bd <command> --help`
-  before acting on it — but there are no longer any 1.1/1.2 carve-outs to reason
-  about, because every machine and project here is on 1.3.0 or newer.
+  re-verified on 1.3.4 (2026-12-08); where a later release changed a behaviour,
+  the note says so. The script's own checks were exercised on 1.5.1 against all
+  31 projects here (2027-01-02). `scripts/config-audit.sh` refuses to run on
+  anything older rather than produce confidently wrong findings. bd is still a
+  fast-moving tool, so on a *newer* release confirm a surprising command with
+  `bd <command> --help` before acting on it — but there are no longer any 1.1/1.2
+  carve-outs to reason about, because every project here is on 1.5.1.
 - **Verify every config change with `bd config get <key>`**, not just the exit
   code of `bd config set` — config routing for some keys has been buggy, and a
   `set` that reports success may not have taken.
@@ -179,7 +180,9 @@ For a single-user, single-machine project:
   **`bd dolt push` as the real pre-migration durability step** — by the time you
   migrate, this skill has already guaranteed a remote, and the push is the one
   path that reliably works. Only run `bd backup init <path>` if I ask for a
-  second, independent backup destination.
+  second, independent backup destination. A **one-way** upgrade needs more than
+  the push, which the migrated store then replaces: take the cold copy described
+  under "one-way upgrade" in step 2.
 - **Don't destroy data.** If anything is ambiguous — a possible pre-Dolt layout,
   a remote-backed database, a pending migration you're unsure about — stop and
   report rather than acting.
@@ -318,7 +321,7 @@ re-verify a surprising finding against `bd <command> --help`, then bump
   reads the Dolt history that both commands rewrite.
     - Note that `bd migrate schema` (the DDL subcommand) takes **no**
       `--dry-run` flag; `bd migrate --inspect` is the inspection path.
-- **bd 1.4 and bd 1.5 are each a ONE-WAY upgrade, and `--inspect` cannot see
+- **One-way upgrade: bd 1.4 and bd 1.5 each need one, and `--inspect` cannot see
   it.** Each refuses a store an older bd created until an operator consents
   with `bd migrate schema` (schema v66 to v74 in 1.4, v75 in 1.5; 1.5 takes a
   1.3.x store through both in one step). Until then `bd migrate --inspect`
@@ -333,43 +336,63 @@ re-verify a surprising finding against `bd <command> --help`, then bump
   to. `bd sql --json "select 1 as one"` is refused in every case (on a healthy
   embedded store it says only "not yet supported in embedded mode"). The audit
   runs both, reports the single STOP `schema.consent` and skips everything else,
-  since every other check would misread the refusal. The reverse, an older bd on a store a newer
-  one migrated, is the STOP `schema.skew`; never take its
+  since every other check would misread the refusal. The reverse, an older bd on
+  a store a newer one migrated, is the STOP `schema.skew`; never take its
   `BD_IGNORE_SCHEMA_SKEW` hint. Neither bare `bd migrate` nor `--inspect` or
-  `--dry-run` consents, so the audit cannot migrate by accident. The upgrade,
-  done by me or with my explicit go-ahead, one project at a time (the
-  release notes' one-clone-migrates rule is moot while this Mac holds the only
-  clone of each project; worktrees share one database):
+  `--dry-run` consents, so the audit cannot migrate by accident.
+
+  The upgrade is done by me or with my explicit go-ahead. **It covers every store
+  on this Mac in one sitting**: bd is one binary, so once it is upgraded, a store
+  left behind refuses to work until it is migrated too. Find them all first (each
+  `.beads/metadata.json` with a `dolt/` or `embeddeddolt/` beside it, across the
+  home folder and every project volume, not just `Projects`), pilot one, then do
+  the rest. This Mac is the designated migrator. Another machine's clone takes
+  the migration with `bd dolt pull` and never migrates on its own; a remote
+  that is ahead of local before you start is a sign that such a clone exists, so
+  stop and ask me. Worktrees share one database. This is how the 1.3.4 to 1.5.1
+  upgrade went, 31 stores on 2027-01-02:
     1. With the **old** bd: `bd-sync.sh`, so the remote holds everything (its
-       fallback clears a remote stuck behind 0062). Then a backup **outside**
-       `.beads/`: `bd backup init <path>` once, `bd backup sync`, plus
-       `bd export --all -o <path>`. `.beads/backup` is not a rollback point:
-       a command from the new bd can overwrite it with the migrated database.
-    2. Install the new bd (beads is `brew pin`ned at 1.3.4 so a `brew upgrade`
-       of dolt cannot pull it in: `brew unpin beads && brew upgrade beads`).
-       Make sure `BD_ALLOW_MIGRATE` and `BD_ALLOW_REMOTE_MIGRATE` are unset.
-       Server mode needs Dolt 2.6.0+: restart each server
-       (`bd dolt stop && bd dolt start`) so none runs an old binary.
-    3. `bd migrate schema` (the consent; it prints `Schema already at v75`, or
-       v74 on 1.4; if it refuses and names `--force` for the designated
-       migrator, this Mac is that clone, but ask me before forcing),
-       then bare `bd migrate` (records the version), `bd recompute-blocked`,
-       `bd hooks install` (server-mode doctor otherwise warns the hooks are
-       outdated), and a push through `bd-sync.sh`.
+       fallback clears a remote stuck behind 0062). Then back up **outside**
+       `.beads/`: `bd export --all -o <path>`, stop the server if there is one
+       (`bd dolt stop`), and copy the whole `.beads` directory (`cp -Rp`, then
+       check it with `diff -rq`). The copy changes nothing in the store, and the
+       old bd can open it as it is. Neither alternative is as good:
+       `.beads/backup` is bd's automatic backup, which the new bd overwrites with
+       the migrated database, and a `bd backup init` destination stays
+       configured in the store, so the next `bd backup sync` replaces it.
+       Save the old bd and dolt too (`cp -Rp "$(brew --cellar beads)/<version>"`);
+       Homebrew deletes them. Once the migrated store is pushed, going
+       back also means force-pushing the remote, which is mine to decide.
+    2. Install the new bd. beads is `brew pin`ned so that a `brew upgrade` of dolt
+       cannot pull in a one-way migration: `brew unpin beads && brew upgrade
+       beads`, then **`brew pin beads` again**. Make sure `BD_ALLOW_MIGRATE` and
+       `BD_ALLOW_REMOTE_MIGRATE` are unset. Server mode needs Dolt 2.6.0+:
+       restart each server (`bd dolt stop && bd dolt start`) so none runs an old
+       binary.
+    3. `bd migrate schema` (the consent). On a store level with its remote it
+       prints a `Smart gate` line, needs no `--force`, and ends with `Schema
+       already at v75` (v74 on 1.4). If it does refuse and names `--force`, ask
+       me before forcing. Then bare `bd migrate` (records the version), `bd
+       recompute-blocked`, `bd hooks install`, and a push through `bd-sync.sh`.
+       Export again and compare with step 1: nothing should differ.
     4. Run the audit: `--apply` adds the `.gitignore` patterns the new bd wants
-       (`gitignore.sidecars`) and, if step 3 skipped it, the version
-       stamp.
+       (`gitignore.sidecars`) and, if step 3 skipped it, the version stamp.
+       Expect something to commit in every repo: that `.gitignore`, and the
+       `.beads/hooks/` files where they are tracked, which `bd hooks install`
+       rewrites.
+
+  To rehearse on copies first (the new bd runs from any directory on `PATH`),
+  cut each copy off from the real store: rewrite the absolute `.beads/backup`
+  path in `repo_state.json` (or the copy's auto-backup overwrites the real one)
+  and the remote there and in `config.yaml`, and change any port pinned in
+  `.beads/dolt/config.yaml`.
+
   Never let an agent run step 3 or set a consent variable because a refusal
   printed one: `bd-sync.sh` names both refusals and says so.
-- If a *real* (non-zero-count) migration is pending:
-    - If the database has **no remote** (single local copy, my common case):
-      it's safe to migrate here. Take the durability step above (`bd backup
-      status` check plus `bd dolt push`), then run `bd migrate`.
-    - If the database **has a remote**: beads may refuse to auto-apply (a
-      remote-migrate safety gate). Migrate deliberately as the single designated
-      migrator — `bd migrate` here, then `bd dolt push` — and remember any
-      _other_ clone must adopt the migrated DB with `bd bootstrap`, not migrate
-      on its own. If you can't tell whether other clones exist, stop and ask me.
+- If a *real* (non-zero-count) migration is pending: on bd 1.4 or newer, follow
+  the one-way upgrade above, since bare `bd migrate` no longer applies schema
+  changes. On bd 1.3.x, stop and ask me: every project here is past it, so
+  an old bd is the thing to fix.
 
 ### 3. Run health checks (mode-aware)
 
