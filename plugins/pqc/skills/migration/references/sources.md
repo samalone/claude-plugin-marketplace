@@ -6,6 +6,26 @@ the top, with the date read.
 
 ---
 
+## Go: ML-DSA (1.27) and P-384 before X25519 (1.27.5, 1.26.12)
+
+- **Read:** 2027-01-02. https://go.dev/doc/go1.27 (1.27.0 released 2026-08-19),
+  and the `crypto/tls` source at the release tags.
+- **Says:**
+  - "The new crypto/mldsa package implements the post-quantum ML-DSA signature
+    scheme specified in FIPS 204. crypto/x509 now supports ML-DSA private keys,
+    public keys, and signatures. crypto/tls now supports ML-DSA signatures in
+    TLS 1.3".
+  - `defaults.go` in go1.27.5 lists MLDSA44, MLDSA65 and MLDSA87 first in the
+    default signature algorithms.
+  - Commit 4effeb71df (2026-12-04), "send P-384 as the 2nd default key share":
+    "Prefer P-384 and P-521 over X25519 and P-256 in the group list so that
+    servers following the client's order can avoid P-256." It calls this "a
+    cheap contingency mechanism", citing
+    https://words.filippo.io/nsa-advisory/ (not read).
+    `GODEBUG=tlsdemote256ecc=0` restores the old behaviour. First in 1.27.5 and
+    1.26.12, both released 2026-12-08; absent from 1.27.4.
+- **Interpretation:** agrees with D-12's fallback order; changes no decision.
+
 ## ODNI / ONCD / NSA / CISA / NIST: "USG Follow-Up Joint Statement on Post-Quantum Cryptography"
 
 - **Published:** 2026-12-30. **Read:** 2026-12-30, in full, on cisa.gov.
@@ -221,6 +241,22 @@ the top, with the date read.
     fail." (#142037)
   - client-go supports ML-DSA keys from Go 1.27's `crypto/mldsa` (#142038);
     Kubernetes builds with Go 1.27.
+- **Conflict: the code says these gates are off.** The release blog
+  (https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/) likewise
+  says `CertificateSigningRequestMLDSA` "is on by default in v1.38". Checked
+  2027-01-02 at tag v1.38.0:
+  - `pkg/features/kube_features.go` defines `CertificateSigningRequestMLDSA`,
+    `PodCertificateMLDSA` and `ServiceAccountTokenMLDSA` alike: Beta, default
+    false, and default true only with `MinCompatibilityVersion` 1.38.
+  - `component-base/compatibility/version.go` sets the minimum compatibility
+    version to one minor version below the binary.
+  - The released kube-apiserver's `--help` agrees: each gate is "(BETA -
+    default=false) ... (BETA - default=true) if
+    --min-compatibility-version>=1.38", and that flag's default is 1.37.
+  - Run locally, the stock server rejected an ML-DSA CSR ("ML-DSA keys cannot
+    be used for requests") and wouldn't start with an ML-DSA token-signing key.
+    The CSR was accepted with its gate or `--min-compatibility-version=1.38`;
+    with the token gate on, the server issued a token with `"alg":"ML-DSA-65"`.
 - **Doesn't say:** that any default signing key changes (the gate permits
   ML-DSA tokens; the key the operator configures decides), anything about
   managed providers, or when kube-apiserver serving certificates and etcd

@@ -361,7 +361,8 @@ holds.
 Service-account tokens are RSA-signed (RS256) by default. These items reduce
 exposure; they don't migrate the crypto. *(ess-kubernetes)* Upstream
 Kubernetes can sign them with ML-DSA from **v1.38.0** (item 42), but only
-where the cluster's operator configures an ML-DSA signing key.
+where the cluster's operator turns on a feature gate and configures an ML-DSA
+signing key.
 
 10. **Pods mount service-account tokens they never use.** *(ess-kubernetes;
     seen again in registrar)*
@@ -427,24 +428,47 @@ where the cluster's operator configures an ML-DSA signing key.
     the project's task list.
     - **Upstream Kubernetes v1.38.0 (2026-12-16) added ML-DSA**
       (sources.md, Kubernetes v1.38.0):
-      - ServiceAccount tokens signed with an ML-DSA key: Beta gate
-        `ServiceAccountTokenMLDSA`, **on by default**. The gate only allows
-        it; tokens stay RSA until the API server's signing key is ML-DSA.
-        The JWT/OIDC authenticators also accept ML-DSA-signed tokens.
-      - Pod certificates with ML-DSA keys: Beta gate `PodCertificateMLDSA`.
-        CSRs signed with ML-DSA keys: gate `CertificateSigningRequestMLDSA`.
+      - **Three Beta gates, all off on a stock 1.38 server:**
+        `ServiceAccountTokenMLDSA` (ServiceAccount tokens),
+        `PodCertificateMLDSA` (pod certificates) and
+        `CertificateSigningRequestMLDSA` (CSRs). The changelog says the first
+        is "enabled by default" and the release blog says it of the third, but
+        they default to true only with `--min-compatibility-version=1.38`, and
+        a 1.38 server's default is 1.37. Set
+        `--feature-gates=<Gate>=true` or that flag.
+        *(found by maintenance in the source; confirmed here with the 1.38.0
+        binary, 2027-01-02)*
+      - The token gate only allows ML-DSA: tokens stay RSA until the API
+        server's signing key is ML-DSA, and with the gate off a server given
+        such a key won't start. The JWT/OIDC authenticators also accept
+        ML-DSA-signed tokens.
       - kubelet client and server certificates can request ML-DSA keys
-        (`clientCertificateKeyAlgorithm`, `serverCertificateKeyAlgorithm`);
-        **the default is still ECDSA P-256**.
+        (`clientCertificateKeyAlgorithm`, `serverCertificateKeyAlgorithm`),
+        which needs the CSR gate; **the default is still ECDSA P-256**. The
+        release blog suggests `ECDSA-P384` for both meanwhile.
+      - **ML-DSA client and serving certificates need no gate.** kubectl 1.38.0
+        logged in to a stock 1.38.0 API server with an ML-DSA-65 client
+        certificate, issued by either an ECDSA or an ML-DSA CA, and an ML-DSA-65
+        serving certificate worked. *(reported by maintenance; reproduced here
+        2027-01-02 with one API server and etcd over plain HTTP, not a full
+        cluster)*
+      - **An ML-DSA leaf alone isn't protection.** While a classical CA stays in
+        `--client-ca-file`, whoever breaks that CA's key can issue an admin
+        certificate, and the server accepts it beside the ML-DSA ones. The
+        classical CA has to leave the bundle.
       - kubeadm's `encryptionAlgorithm` accepts ML-DSA-44/65/87 for new
-        clusters, but the changelog warns that kube-apiserver and etcd
-        "might not support ML-DSA in this release", so a default kubeadm
-        setup using it can fail. Don't move a cluster CA to ML-DSA yet.
-    - **Managed providers (LKE included) haven't moved.** The watch item now
-      is the provider offering 1.38 *and* switching its token-signing key
-      and cluster CA, not Kubernetes itself. On a self-managed cluster,
-      moving the kubelet's certificate keys off P-256 is ours to do (D-9). *(maintenance; seen again in propercourse, where the
-    cluster CA and API server certificates had lifetimes of 7+ years)*
+        clusters, but the changelog warns that a default setup using it can
+        fail. etcd is one blocker: 3.7.5 is built with Go 1.26 and can't load
+        an ML-DSA key (tested 2027-01-02). Don't move a cluster CA to ML-DSA
+        yet.
+    - **Managed providers (LKE included) haven't moved.** LKE's newest version
+      is 1.37, available since 2026-11-02 (Akamai's version page, updated
+      2026-12-21, read 2027-01-02). The watch item now is the provider offering
+      1.38, turning the gates on *and* switching its token-signing key and
+      cluster CA, not Kubernetes itself. On a self-managed cluster, moving the
+      kubelet's certificate keys off P-256 is ours to do (D-9).
+      *(maintenance; seen again in propercourse, where the cluster CA and API
+      server certificates had lifetimes of 7+ years)*
     Vigilant probes cluster API servers' key exchange and certificate
     [vigilant: f7p].
 67. **A proxy in front of the API server that terminates TLS.** The Tailscale
